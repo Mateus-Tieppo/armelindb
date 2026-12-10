@@ -31,7 +31,9 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const isPublic = PUBLIC_PATHS.some((p) => request.nextUrl.pathname.startsWith(p));
 
-  if (!data?.claims && !isPublic) {
+  // The stats API handles authorization itself and returns JSON errors to its callers.
+  const handlesOwnAuth = request.nextUrl.pathname === "/api/pro-clubs/matches";
+  if (!data?.claims && !isPublic && !handlesOwnAuth) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
