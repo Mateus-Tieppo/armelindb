@@ -118,7 +118,7 @@ function OpponentHistory({ teamId, teamName, notes, history }: { teamId: string;
             <b>Anotações do time:</b> {notes}
           </div>
         )}
-        {history.events.length > 0 && <GoalHeatmaps events={history.events} compact />}
+        {history.events.length > 0 && <GoalHeatmaps events={history.events} />}
       </div>
     </Window>
   );

@@ -76,8 +76,11 @@ Every match adds more data to that opponent's record.
 - **Free placement**: click anywhere on a drawn goal (no pitch: decided 2026-12-11, goals only, no shot origin,
   no saves). We store normalized coordinates
   (`x`, `y` in 0..1, allowing slightly outside the frame for misses).
-- Points from every match against the same team are combined into **heatmaps** on the team page: the frame is
-  split into 3 x 2 zones (left/middle/right x low/high) shaded by share, with every exact spot drawn on top.
+- Points from every match against the same team are combined into **heatmaps** on the team page and at the top of
+  the match page: the frame is split into a 15 x 5 grid of square cells shaded by count, with every exact spot
+  drawn on top and faint lines at the thirds and the half (the zones the lists name, "baixo, esquerda").
+  Penalties get two maps per side: where the ball went and where the keeper went (a save counts as the keeper
+  at the ball).
 - Coordinate convention: seen from **behind the shooter** (as the game camera shows it).
 - Events to record (all optional per match):
 
@@ -218,3 +221,5 @@ Assumption: **only one person logs a given game**, so there's no handling for tw
 Implemented in `supabase/migrations/20261211000000_match_drafts.sql` (`start_match()`, `merge_matches()`, the
 new `import_ea_matches()`), pages `/partidas/nova` and `/partidas/[id]`, and the import page's merge suggestions.
 The manual-match row is matched when its `ea_match_id` is null (draft or with a typed score).
+A typed score (form or the +1/− buttons) doesn't complete a match: it stays a draft ("Rascunho") until EA data is
+linked by the import or "Vincular à partida do EA". Its score still counts in the record meanwhile.

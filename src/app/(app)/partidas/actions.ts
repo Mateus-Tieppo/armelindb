@@ -66,7 +66,8 @@ export async function saveMatch(_prev: FormState, formData: FormData): Promise<F
     if ((gf === null) !== (ga === null)) return { error: "Preencha os dois lados do placar (ou nenhum)." };
     update.goals_for = gf;
     update.goals_against = ga;
-    update.status = gf === null ? "draft" : "complete";
+    // A typed score doesn't complete the match: it stays a draft until EA data is linked (import or "Vincular").
+    if (gf === null) update.status = "draft";
   }
 
   if (formData.get("shootout") === "on") {
@@ -145,10 +146,12 @@ export async function addGoalEvent(input: GoalEventInput): Promise<{ id?: string
   if (kind === "penalty") {
     // Outside the frame is a miss; inside, a goal unless the keeper saved it.
     row.outcome = insideFrame(x, y) ? (input.saved ? "saved" : "goal") : "missed";
-    if (gk) {
-      if (!inRange(gk.x, gk.y)) return { error: "Posição do goleiro inválida." };
-      row.gk_x = gk.x;
-      row.gk_y = gk.y;
+    // A save means the keeper was where the ball was.
+    const keeper = row.outcome === "saved" ? { x, y } : gk;
+    if (keeper) {
+      if (!inRange(keeper.x, keeper.y)) return { error: "Posição do goleiro inválida." };
+      row.gk_x = keeper.x;
+      row.gk_y = keeper.y;
     }
   } else if (!insideFrame(x, y)) {
     return { error: "Gol tem que ser dentro da trave." };
@@ -168,6 +171,7 @@ export async function removeGoalEvent(id: string): Promise<{ error?: string }> {
 }
 
 // Quick score buttons on the match page: saves the score right away (mid-match, nobody should have to press Salvar).
+// The status is left alone: the match stays a draft until EA data is linked.
 export async function setScore(matchId: string, goalsFor: number, goalsAgainst: number): Promise<{ error?: string }> {
   if (!UUID.test(matchId)) return { error: "Partida inválida." };
   const ok = (n: number) => Number.isInteger(n) && n >= 0 && n <= 99;
@@ -176,7 +180,7 @@ export async function setScore(matchId: string, goalsFor: number, goalsAgainst: 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("matches")
-    .update({ goals_for: goalsFor, goals_against: goalsAgainst, status: "complete" })
+    .update({ goals_for: goalsFor, goals_against: goalsAgainst })
     .eq("id", matchId)
     .is("ea_match_id", null) // EA's score wins once linked
     .select("id");
