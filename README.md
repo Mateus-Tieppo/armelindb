@@ -101,7 +101,7 @@ supabase/
   `npm run test:db`.
 - **Cache Components:** anything that reads cookies or the session must render inside `<Suspense>`, or the build fails.
   The `(app)` layout already wraps every page in a member gate behind `<Suspense>`.
-- **EA data:** EA blocks server-side requests, so a member pastes the JSON from their browser. The full raw match is
+- **EA data:** a member pastes the JSON from their browser. The full raw match is
   stored in `matches.ea_data`, so new stats can be extracted later without re-importing. See [EA_DATA.md](EA_DATA.md).
 
 ## Working on it
