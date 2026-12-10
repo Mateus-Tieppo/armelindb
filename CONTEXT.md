@@ -18,9 +18,10 @@ Every match adds more data to that opponent's record.
 ## Users and access
 
 - Squad only, about 15 people. **No roles**: every member can create, edit, delete, rename and merge.
-- Login with **Discord OAuth** (through Supabase Auth). Access is limited to an **allowlist**
-  of Discord user IDs, enforced in the database with Postgres Row Level Security (RLS), not
-  only in the UI. Any other Discord account that logs in sees nothing.
+- Login with **Supabase Auth, e-mail + password**. (Discord login was dropped on 2026-12-10.) Public
+  sign-ups are off, so accounts are created by hand in the Supabase dashboard.
+- Access is also limited to an **allowlist of e-mails** (`public.members`), enforced in the database
+  with Postgres Row Level Security (RLS), not only in the UI. An account that isn't on the list sees nothing.
 - Every record stores who created it and who last edited it (taken from the login).
 
 ## UI
@@ -94,7 +95,7 @@ Every match adds more data to that opponent's record.
 | Layer | Choice | Notes |
 |---|---|---|
 | Frontend + backend | **Next.js 16 (TypeScript)** on **Vercel** | The backend is Next.js server code (server actions / route handlers) running as Vercel serverless functions. Cache Components is on, so anything that reads the session must render behind `<Suspense>`. `src/proxy.ts` (formerly "middleware") refreshes the session and redirects logged-out users. |
-| DB + Auth + Storage | **Supabase** (Postgres) | Discord OAuth, RLS, storage for screenshots. Most rules live in the DB (RLS + SQL functions such as name normalization and merge). |
+| DB + Auth + Storage | **Supabase** (Postgres) | E-mail/password auth, RLS, storage for screenshots. Most rules live in the DB (RLS + SQL functions such as name normalization and merge). |
 | Repo | Git, GitHub (private) | Vercel deploys automatically from GitHub. |
 | Scheduled / heavy jobs | **GitHub Actions** | Daily Supabase keep-alive now; AI replay worker later. **No notebook, no Render.** |
 
@@ -144,4 +145,18 @@ So a member opens the EA link for our club, presses Ctrl+A and Ctrl+C, and paste
 - stores score, date and type, plus the **whole raw EA match** in `matches.ea_data`.
 
 What the data contains and what it lacks: [EA_DATA.md](EA_DATA.md). It only returns the last 5 matches
-per type, so import after every session. Our club ID is the env var `NEXT_PUBLIC_EA_CLUB_ID`.
+per type, so import after every session. Our club ID (Armelin FC = **622407**) is the env var `NEXT_PUBLIC_EA_CLUB_ID`.
+
+### Plan: automatic EA retrieval (not built)
+
+Wanted: matches imported automatically, with no paste. **Not built** because EA's CDN blocks every request
+that isn't a real person's browser (server, GitHub Actions, scripts). Automating it would mean getting around
+that bot protection (disguising requests as a browser, or headless browsers on a schedule). We decided not to:
+it's circumvention, and it's fragile, since EA can tighten the block at any time and imports would silently stop.
+
+Revisit when:
+- EA publishes an official API or developer access for Pro Clubs (the import function only needs a new data
+  source; `import_ea_matches()` already takes the raw JSON), or
+- EA stops blocking non-browser requests to these endpoints.
+
+Until then, a member imports by paste after each session (about 10 seconds; EA keeps only the last 5 per type).

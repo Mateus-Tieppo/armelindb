@@ -50,9 +50,9 @@ async function MemberGate({ children }: { children: ReactNode }) {
         <Window title="Acesso negado">
           <div className="stack">
             <p>
-              Olá, <strong>{session.name}</strong>. Sua conta do Discord não está na lista do elenco.
+              A conta <strong>{session.email}</strong> não está na lista do elenco.
             </p>
-            <p className="muted">Peça para alguém do time adicionar o seu ID do Discord.</p>
+            <p className="muted">Peça para alguém do time adicionar o seu e-mail.</p>
             <form action="/auth/signout" method="post">
               <button type="submit">Sair</button>
             </form>

@@ -10,13 +10,7 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
 end $$;
 
-create table auth.users (id uuid primary key);
-create table auth.identities (
-  id          uuid primary key default gen_random_uuid(),
-  user_id     uuid not null references auth.users (id),
-  provider    text not null,
-  provider_id text not null
-);
+create table auth.users (id uuid primary key, email text);
 
 -- Supabase reads the caller from the request JWT; tests set request.jwt.claim.sub instead.
 create function auth.uid() returns uuid language sql stable as $$

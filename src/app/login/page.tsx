@@ -4,9 +4,9 @@ import { Window } from "@/components/Window";
 import { SetupNotice } from "@/components/SetupNotice";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { getSession } from "@/lib/auth";
-import { LoginButton } from "./LoginButton";
+import { LoginForm } from "./LoginForm";
 
-export default function LoginPage({ searchParams }: PageProps<"/login">) {
+export default function LoginPage() {
   if (!getSupabaseEnv()) {
     return (
       <main className="centered">
@@ -22,9 +22,9 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <p>
             <strong>Scout de adversários do Armelin FC.</strong>
           </p>
-          <p className="muted">Entre com a sua conta do Discord. Só membros do time têm acesso.</p>
-          <Suspense fallback={<button disabled>Entrar com Discord</button>}>
-            <LoginActions searchParams={searchParams} />
+          <p className="muted">Não tem conta? Peça para alguém do time criar uma para você.</p>
+          <Suspense fallback={<p>Carregando...</p>}>
+            <LoginGate />
           </Suspense>
         </div>
       </Window>
@@ -32,16 +32,9 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
   );
 }
 
-// Reads the cookie (already logged in? go home) and ?erro, so it must stream behind Suspense.
-async function LoginActions({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
+// Reads the session cookie (already logged in? go home), so it must stream behind Suspense.
+async function LoginGate() {
   const session = await getSession();
   if (session.status !== "anonymous") redirect("/");
-  const { erro } = await searchParams;
-
-  return (
-    <>
-      {erro && <p className="error-text">Não foi possível entrar. Tente de novo.</p>}
-      <LoginButton />
-    </>
-  );
+  return <LoginForm />;
 }

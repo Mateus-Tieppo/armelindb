@@ -12,7 +12,7 @@ Answered items move into [CONTEXT.md](CONTEXT.md).
 
 ## Blocked on setup (you)
 
-Follow [SETUP.md](SETUP.md): create the Supabase project, the Discord application and the first member,
+Follow [SETUP.md](SETUP.md): create the Supabase project, turn off sign-ups, and create the first member,
 add the keep-alive secrets, and import the repo in Vercel.
 
 ## Resolved (2026-12-10)
@@ -22,3 +22,5 @@ add the keep-alive secrets, and import the repo in Vercel.
 - Where they attack/defend: only through AI; it isn't entered by hand.
 - EA endpoints: they work from a browser, so we import by paste (see EA_DATA.md).
 - Hosting: no notebook, no Render. Vercel + Supabase + GitHub Actions.
+- Automatic EA retrieval: parked until EA offers an official API (see CONTEXT.md, "Plan: automatic EA retrieval").
+- Login: Supabase e-mail + password, not Discord.

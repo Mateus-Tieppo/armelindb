@@ -3,21 +3,23 @@ import { createClient } from "@/lib/supabase/server";
 
 export type Session =
   | { status: "anonymous" }
-  | { status: "not_member"; name: string }
-  | { status: "member"; name: string };
+  | { status: "not_member"; email: string }
+  | { status: "member"; email: string; name: string };
 
-// Who is looking at the page. Membership comes from the database (public.is_member()), which is
-// the same check the RLS policies use. A non-member couldn't read data even without this check.
+// Who is looking at the page. RLS only returns rows from public.members to members, so finding our own
+// row is the membership check itself, the same rule the database applies to every table.
 export async function getSession(): Promise<Session> {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) return { status: "anonymous" };
+  const email = typeof data?.claims?.email === "string" ? data.claims.email.toLowerCase() : null;
+  if (!data?.claims || !email) return { status: "anonymous" };
 
-  const meta = (data.claims.user_metadata ?? {}) as Record<string, unknown>;
-  const custom = (meta.custom_claims ?? {}) as Record<string, unknown>;
-  const name = String(custom.global_name ?? meta.full_name ?? meta.name ?? "Jogador");
+  const { data: member } = await supabase
+    .from("members")
+    .select("display_name")
+    .eq("email", email)
+    .maybeSingle();
 
-  const { data: isMember, error } = await supabase.rpc("is_member");
-  if (error || !isMember) return { status: "not_member", name };
-  return { status: "member", name };
+  if (!member) return { status: "not_member", email };
+  return { status: "member", email, name: member.display_name as string };
 }

@@ -23,26 +23,27 @@ The app runs at http://localhost:3000. If `.env.local` isn't set, the pages stil
    the legacy `anon` key also works). **Never** use the secret / `service_role` key in this app.
 4. Create `.env.local` from `.env.example` and fill in both values.
 
-## 2. Discord login
+## 2. Login (Supabase e-mail + password)
 
-1. https://discord.com/developers/applications → **New Application** (e.g. "Armelin Scout").
-2. **OAuth2**: copy the **Client ID** and **Client Secret**. Under **Redirects**, add
-   `https://<project-ref>.supabase.co/auth/v1/callback`.
-3. Supabase → **Authentication → Sign In / Providers → Discord**: enable it and paste the Client ID and Secret.
-4. Supabase → **Authentication → URL Configuration**:
-   - Site URL: the production URL (the Vercel one, once it exists)
-   - Redirect URLs: `http://localhost:3000/auth/callback` and `https://<your-vercel-domain>/auth/callback`
+1. Supabase → **Authentication → Sign In / Providers → Email**: leave it enabled.
+2. Supabase → **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up".
+   Accounts are only created by hand, so nobody can register themselves with the public key.
 
-## 3. Squad allowlist
+## 3. Members (account + allowlist)
 
-Anyone can log in with Discord, but only Discord IDs in `public.members` can see data (enforced by RLS).
+Two things per player. The e-mail must be in `public.members`, or the account sees nothing (enforced by RLS,
+as a second safeguard in case sign-ups are ever turned back on).
 
-1. In Discord: **Settings → Advanced → Developer Mode** on, then right-click a user → **Copy User ID**.
-2. Add the first member in the Supabase SQL Editor:
+1. Supabase → **Authentication → Users → Add user → Create new user**: e-mail plus a starting password, with
+   **Auto Confirm User** checked. No e-mail is sent (Supabase's built-in mailer only delivers to the project's
+   own team, so invitations and magic links aren't used). Give the player their password yourself.
+2. Supabase → **SQL Editor**:
    ```sql
-   insert into public.members (discord_id, display_name) values ('123456789012345678', 'Nome');
+   insert into public.members (email, display_name) values ('jogador@exemplo.com', 'Apelido');
    ```
-   After that, any member can add the others (a members page is planned).
+   E-mails are stored lowercase.
+
+A members page in the site (add/remove players, change password) is planned.
 
 ## 3b. EA club ID (for "Importar do EA")
 

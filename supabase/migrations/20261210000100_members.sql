@@ -1,16 +1,17 @@
--- Squad allowlist. Anyone can log in with Discord, but only accounts whose Discord user ID is listed
--- here can see or change any data. Every data table's RLS policies call public.is_member().
+-- Squad allowlist. Login is Supabase email + password, and public sign-ups are turned off in the dashboard,
+-- so accounts are created by hand. As a second safeguard, only accounts whose e-mail is listed here can
+-- see or change any data; every data table's RLS policies call public.is_member().
 -- There are no roles: any member can add or remove members.
 
 create table if not exists public.members (
-  discord_id   text primary key,           -- Discord user ID (Discord: Settings → Advanced → Developer Mode, then right-click → Copy User ID)
-  display_name text not null,
+  email        text primary key check (email = lower(btrim(email)) and email like '%_@_%'),
+  display_name text not null check (char_length(btrim(display_name)) between 1 and 40),
   added_at     timestamptz not null default now(),
   added_by     uuid references auth.users (id) on delete set null default auth.uid()
 );
 
--- The Discord ID is read from auth.identities, which only Supabase Auth writes (from Discord's OAuth response).
--- Don't use auth.jwt() -> 'user_metadata' here: users can edit their own user_metadata, so it can be forged.
+-- The e-mail is read from auth.users, which only Supabase Auth writes (a user can't change it without
+-- confirming the new address). Don't use user_metadata here: users can edit it freely.
 create or replace function public.is_member()
 returns boolean
 language sql
@@ -20,10 +21,9 @@ set search_path = ''
 as $$
   select exists (
     select 1
-    from auth.identities i
-    join public.members m on m.discord_id = i.provider_id
-    where i.user_id = auth.uid()
-      and i.provider = 'discord'
+    from auth.users u
+    join public.members m on m.email = lower(u.email)
+    where u.id = auth.uid()
   );
 $$;
 
@@ -42,4 +42,4 @@ create policy members_delete on public.members
   for delete to authenticated using (public.is_member());
 
 -- Bootstrap: the first member has to be added in the SQL Editor (which bypasses RLS), e.g.
---   insert into public.members (discord_id, display_name) values ('123456789012345678', 'Seu nome');
+--   insert into public.members (email, display_name) values ('voce@exemplo.com', 'Seu nome');

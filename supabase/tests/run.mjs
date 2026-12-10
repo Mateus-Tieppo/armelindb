@@ -20,10 +20,8 @@ for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).
 const MEMBER = "00000000-0000-0000-0000-000000000001";
 const STRANGER = "00000000-0000-0000-0000-000000000002";
 await db.exec(`
-  insert into auth.users (id) values ('${MEMBER}'), ('${STRANGER}');
-  insert into auth.identities (user_id, provider, provider_id) values
-    ('${MEMBER}', 'discord', '111'), ('${STRANGER}', 'discord', '222');
-  insert into public.members (discord_id, display_name) values ('111', 'Membro');
+  insert into auth.users (id, email) values ('${MEMBER}', 'Membro@Exemplo.com'), ('${STRANGER}', 'estranho@exemplo.com');
+  insert into public.members (email, display_name) values ('membro@exemplo.com', 'Membro');
 `);
 
 // Run fn as an API user (role authenticated + JWT subject), like a request through Supabase.
@@ -84,6 +82,19 @@ await test("non-member sees nothing and cannot write", async () => {
     assert.equal((await one(tx, `select public.is_member() as m`)).m, false);
     assert.equal((await tx.query(`select * from public.members`)).rows.length, 0);
     await rejects(tx, `insert into public.teams (name) values ('X')`, [], /row-level security/);
+  });
+});
+
+await test("member e-mail match is case-insensitive", async () => {
+  await as(MEMBER, async (tx) => {
+    assert.equal((await one(tx, `select public.is_member() as m`)).m, true);
+    assert.equal((await tx.query(`select * from public.members`)).rows.length, 1);
+  });
+});
+
+await test("members table only accepts normalized e-mails", async () => {
+  await as(MEMBER, async (tx) => {
+    await rejects(tx, `insert into public.members (email, display_name) values ('Upper@Case.com', 'X')`, [], /check constraint/);
   });
 });
 
