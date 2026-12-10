@@ -1,15 +1,26 @@
 # Armelin FC — Scout
 
-Private opponent-scouting database for Armelin FC (EA FC 27 Pro Clubs).
+Private opponent-scouting database for **Armelin FC** (EA FC 27 Pro Clubs). When we face a team we've
+played before, the site shows our record against them and what we learned about how they play. Every
+match adds more data.
 
-- [CONTEXT.md](CONTEXT.md): what we're building and the decisions so far
-- [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md): what's still undecided
-- [TAGS.md](TAGS.md): draft tag catalog
-- [EA_DATA.md](EA_DATA.md): what the EA Pro Clubs match data contains
-- [SETUP.md](SETUP.md): Supabase, login and members, keep-alive, deploy
+> **Status:** early development. Login, the members allowlist, the EA match import and the opponents list
+> are built and tested locally. The Supabase project isn't created yet and nothing is deployed.
 
-Stack: Next.js 16 (App Router, Cache Components, `src/proxy.ts`) · Supabase (Postgres + RLS, e-mail/password auth) ·
-Vercel · GitHub Actions. UI: Windows XP look via a vendored, patched [XP.css](src/styles/xp/README.md).
+## Docs
+
+| File | What's in it |
+|---|---|
+| [CONTEXT.md](CONTEXT.md) | **Start here.** Goals, domain rules, decisions, stack, plans |
+| [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | What's still undecided |
+| [EA_DATA.md](EA_DATA.md) | What the EA Pro Clubs match data contains and how we import it |
+| [TAGS.md](TAGS.md) | Draft tag catalog (scouting tags) |
+| [SETUP.md](SETUP.md) | Supabase, accounts/members, keep-alive, Vercel deploy |
+| [AGENTS.md](AGENTS.md) | Rules for AI coding agents (also worth reading as a human) |
+
+## Quick start
+
+Requires **Node.js 20.9+** (current LTS recommended).
 
 ```powershell
 npm install
@@ -19,8 +30,86 @@ npm install
 npm run dev
 ```
 
-Database tests (migrations + RLS + EA import, in PGlite; no Supabase needed):
+The app runs at http://localhost:3000. **No Supabase needed to work on the UI**: without `.env.local`, dev mode
+renders every page with a "Configuração pendente" notice. To use real data, copy `.env.example` to `.env.local`
+and fill it in (ask the team for the values; see [SETUP.md](SETUP.md)).
 
-```powershell
-npm run test:db
+## Scripts
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Dev server |
+| `npm run build` | Production build (also type-checks) |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Generates Next's route types, then runs `tsc` |
+| `npm run test:db` | Runs every migration in **PGlite** (Postgres in WASM) with Supabase stubs, then tests RLS, name matching, aliases and the EA import. No Supabase or Docker needed |
+
+CI runs lint, typecheck, build and DB tests on every push and PR (`.github/workflows/ci.yml`).
+
+## Stack
+
+- **Next.js 16** (App Router) on **Vercel**. This version differs from older Next.js: middleware is now
+  `src/proxy.ts`, and **Cache Components** is on. Read `node_modules/next/dist/docs/` before using an API you
+  haven't used in this version.
+- **Supabase**: Postgres, Row Level Security, e-mail/password auth (sign-ups off, accounts created by hand).
+- **GitHub Actions**: CI, and a daily keep-alive so the free Supabase project doesn't pause.
+- **UI**: Windows XP look via a vendored, patched copy of [XP.css](src/styles/xp/README.md). Interface text is in
+  **Portuguese (pt-BR)**; code, comments and docs are in English.
+
+## Project layout
+
 ```
+src/
+  proxy.ts                 session refresh + redirect to /login (optimistic check only)
+  app/
+    layout.tsx             <html>, XP.css, desktop background
+    login/                 e-mail/password form (server action)
+    auth/signout/          POST → sign out
+    (app)/                 everything behind login
+      layout.tsx           member gate (behind <Suspense>) + taskbar
+      page.tsx             Times: opponents with W/D/L, search
+      importar/            paste-import of EA matches (server action → import_ea_matches())
+      partidas/nova/       manual match form (placeholder)
+      geral/               overview (placeholder)
+  components/              Window (XP window), Taskbar, Clock, SetupNotice
+  lib/
+    auth.ts                getSession(): anonymous / not_member / member
+    ea.ts                  EA endpoint URLs and constants
+    supabase/              browser + server clients, env
+  styles/xp/               vendored XP.css + fonts
+supabase/
+  migrations/              SQL, applied in filename order
+  tests/                   PGlite test runner + Supabase stubs
+```
+
+## How it works (the important bits)
+
+- **The database is the security boundary.** Every table has RLS that allows access only when `public.is_member()`
+  is true: the caller's e-mail (from `auth.users`) must be in `public.members`. The app's own checks
+  (`proxy.ts`, the `(app)` layout) are for UX only. The publishable key is public by design.
+- **Business rules live in SQL.** Team identity (normalized name + aliases + EA club ID),
+  `find_or_create_team()` and `import_ea_matches()` are Postgres functions, so they're atomic and covered by
+  `npm run test:db`.
+- **Cache Components:** anything that reads cookies or the session must render inside `<Suspense>`, or the build fails.
+  The `(app)` layout already wraps every page in a member gate behind `<Suspense>`.
+- **EA data:** EA blocks server-side requests, so a member pastes the JSON from their browser. The full raw match is
+  stored in `matches.ea_data`, so new stats can be extracted later without re-importing. See [EA_DATA.md](EA_DATA.md).
+
+## Working on it
+
+- **Branches + PRs** into `main`; CI must be green. Vercel will deploy `main` once it's set up.
+- **Migrations:** add a new file `supabase/migrations/<YYYYMMDDHHMMSS>_<name>.sql`. Once a migration has been applied
+  to the real project, **never edit it**; write a new one. Every new table gets RLS with `public.is_member()`
+  policies, and every change should come with a test in `supabase/tests/run.mjs`.
+- **Never** use the Supabase secret / `service_role` key in the app, and never commit `.env.local`.
+
+## Roadmap
+
+Next up (details in [CONTEXT.md](CONTEXT.md)):
+
+1. **Manual match form** with draft matches during the game, merged with EA data afterwards
+2. **Opponent page**: full record, all matches, notes, tags, stats from EA data
+3. **Goal/pitch placement + heatmaps** (penalties, goals scored and conceded)
+4. **Members page**: add/remove players, change password
+5. **Overview (Geral)**: our overall record and most-played opponents
+6. Phase 2: **AI replay analysis** (GitHub Actions worker, video deleted after analysis)
