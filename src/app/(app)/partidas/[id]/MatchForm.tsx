@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { saveMatch, type FormState } from "../actions";
+import { useActionState, useState, useTransition } from "react";
+import { saveMatch, setScore, type FormState } from "../actions";
 import { GK_TYPES, TAGS } from "@/lib/tags";
 
 export type MatchFormData = {
@@ -17,8 +17,32 @@ export type MatchFormData = {
   notes: string;
 };
 
-export function MatchForm({ match, teamNames }: { match: MatchFormData; teamNames: string[] }) {
+export function MatchForm({
+  match,
+  teamNames,
+  demo = false,
+}: {
+  match: MatchFormData;
+  teamNames: string[];
+  demo?: boolean;
+}) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveMatch, null);
+  const [score, setScoreState] = useState({ gf: match.goals_for, ga: match.goals_against });
+  const [scoreMsg, setScoreMsg] = useState<{ error?: string; saved?: boolean } | null>(null);
+  const [scorePending, startScore] = useTransition();
+
+  // +/- buttons: an empty score counts as 0 x 0 on the first click; saved right away.
+  function bump(side: "gf" | "ga", delta: 1 | -1) {
+    const next = { gf: score.gf ?? 0, ga: score.ga ?? 0 };
+    next[side] = Math.min(99, Math.max(0, next[side] + delta));
+    setScoreState(next);
+    setScoreMsg(null);
+    if (demo) return;
+    startScore(async () => {
+      const res = await setScore(match.id, next.gf, next.ga);
+      setScoreMsg(res.error ? { error: res.error } : { saved: true });
+    });
+  }
   const [shootout, setShootout] = useState(match.penalties_for != null);
   const tags = new Set(match.tags);
 
@@ -48,31 +72,52 @@ export function MatchForm({ match, teamNames }: { match: MatchFormData; teamName
             </datalist>
           </div>
 
-          <div className="field-row">
+          <div className="field-row score-row">
             <label htmlFor="goals_for">Placar:</label>
-            <input
-              id="goals_for"
-              name="goals_for"
-              className="score"
-              type="number"
-              min={0}
-              max={99}
-              defaultValue={match.goals_for ?? ""}
-              disabled={match.linkedToEa}
-              aria-label="Gols do Armelin"
-            />
+            <span className="score-side">
+              <span className="score-team">Armelin</span>
+              <ScoreButtons disabled={match.linkedToEa || scorePending} onBump={(d) => bump("gf", d)} label="Armelin" />
+              <input
+                id="goals_for"
+                name="goals_for"
+                className="score"
+                type="number"
+                min={0}
+                max={99}
+                value={score.gf ?? ""}
+                onChange={(e) => setScoreState((s) => ({ ...s, gf: e.target.value === "" ? null : Number(e.target.value) }))}
+                disabled={match.linkedToEa}
+                aria-label="Gols do Armelin"
+              />
+            </span>
             <span>x</span>
-            <input
-              name="goals_against"
-              className="score"
-              type="number"
-              min={0}
-              max={99}
-              defaultValue={match.goals_against ?? ""}
-              disabled={match.linkedToEa}
-              aria-label="Gols do adversário"
-            />
-            <span className="muted">{match.linkedToEa ? "(placar do EA)" : "(Armelin x adversário, pode ficar vazio)"}</span>
+            <span className="score-side">
+              <input
+                name="goals_against"
+                className="score"
+                type="number"
+                min={0}
+                max={99}
+                value={score.ga ?? ""}
+                onChange={(e) => setScoreState((s) => ({ ...s, ga: e.target.value === "" ? null : Number(e.target.value) }))}
+                disabled={match.linkedToEa}
+                aria-label="Gols do adversário"
+              />
+              <ScoreButtons disabled={match.linkedToEa || scorePending} onBump={(d) => bump("ga", d)} label="adversário" />
+              <span className="score-team">{match.opponent || "Adversário"}</span>
+            </span>
+            <span className="muted">
+              {match.linkedToEa
+                ? "(placar do EA)"
+                : scorePending
+                  ? "Salvando..."
+                  : scoreMsg?.error
+                    ? ""
+                    : scoreMsg?.saved
+                      ? "Placar salvo"
+                      : "(os botões salvam na hora)"}
+            </span>
+            {scoreMsg?.error && <span className="error-text">{scoreMsg.error}</span>}
           </div>
 
           <div className="field-row">
@@ -150,6 +195,19 @@ export function MatchForm({ match, teamNames }: { match: MatchFormData; teamName
         )}
       </div>
     </form>
+  );
+}
+
+function ScoreButtons({ disabled, onBump, label }: { disabled: boolean; onBump: (d: 1 | -1) => void; label: string }) {
+  return (
+    <span className="score-buttons">
+      <button type="button" disabled={disabled} onClick={() => onBump(1)} aria-label={`Gol do ${label}`} title={`+1 gol do ${label}`}>
+        +1
+      </button>
+      <button type="button" disabled={disabled} onClick={() => onBump(-1)} aria-label={`Tirar gol do ${label}`} title="Desfazer um gol">
+        −
+      </button>
+    </span>
   );
 }
 

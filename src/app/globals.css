@@ -107,6 +107,31 @@ input.score {
   text-align: center;
 }
 
+.score-row {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.score-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.score-team {
+  font-weight: bold;
+}
+
+.score-buttons {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.score-buttons button {
+  min-width: 34px;
+  padding: 0 4px;
+}
+
 .tag-list {
   display: flex;
   flex-wrap: wrap;
@@ -152,8 +177,50 @@ input.score {
   gap: 4px 14px;
 }
 
-.goal-options {
-  min-height: 21px;
+.goal-instructions {
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+}
+
+.goal-instructions p {
+  margin: 0;
+}
+
+.goal-tabs > menu[role="tablist"] {
+  margin: 0;
+}
+
+.goal-tabs [role="tab"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+}
+
+.keeper circle,
+.keeper path {
+  fill: #f2c200;
+  stroke: #1b1b1b;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.keeper-dim {
+  opacity: 0.85;
+}
+
+.keeper-link {
+  stroke: #555;
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+
+.pending-ring {
+  fill: none;
+  stroke: #0033cc;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
 }
 
 .goal-list {
@@ -220,10 +287,34 @@ input.score {
   max-width: 900px;
 }
 
+.heatmap-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: none;
+  gap: 10px;
+}
+
+.heatmap-grid-4 figcaption .muted {
+  display: block;
+}
+
+@media (max-width: 900px) {
+  .heatmap-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 640px) {
-  .heatmap-grid {
+  .heatmap-grid,
+  .heatmap-grid-4 {
     grid-template-columns: 1fr;
   }
+}
+
+.team-notes {
+  padding: 4px 8px;
+  background: #fffbe6;
+  border: 1px solid #e0d39a;
+  white-space: pre-wrap;
 }
 
 .heatmap {

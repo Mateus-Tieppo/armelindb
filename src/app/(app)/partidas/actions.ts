@@ -127,33 +127,35 @@ export type GoalEventInput = {
   side: string;
   x: number;
   y: number;
-  outcome: string | null;
-  gkDive: string | null;
+  saved: boolean; // penalties: the keeper stopped it (only counts when the shot is inside the frame)
+  gk: { x: number; y: number } | null; // penalties: where the keeper went
 };
 
+const inRange = (x: number, y: number) =>
+  Number.isFinite(x) && Number.isFinite(y) && x >= X_MIN && x <= X_MAX && y >= 0 && y <= Y_MAX;
+
 export async function addGoalEvent(input: GoalEventInput): Promise<{ id?: string; error?: string }> {
-  const { matchId, kind, side, x, y } = input;
+  const { matchId, kind, side, x, y, gk } = input;
   if (!UUID.test(matchId)) return { error: "Partida inválida." };
   if (kind !== "goal" && kind !== "penalty") return { error: "Tipo inválido." };
   if (side !== "for" && side !== "against") return { error: "Lado inválido." };
-  if (!Number.isFinite(x) || !Number.isFinite(y) || x < X_MIN || x > X_MAX || y < 0 || y > Y_MAX) {
-    return { error: "Posição inválida." };
-  }
-  let outcome: string | null = null;
-  let gkDive: string | null = null;
+  if (!inRange(x, y)) return { error: "Posição inválida." };
+
+  const row: Record<string, unknown> = { match_id: matchId, kind, side, x, y };
   if (kind === "penalty") {
-    outcome = insideFrame(x, y) ? (input.outcome === "saved" ? "saved" : "goal") : "missed";
-    if (side === "for" && ["left", "center", "right"].includes(input.gkDive ?? "")) gkDive = input.gkDive;
+    // Outside the frame is a miss; inside, a goal unless the keeper saved it.
+    row.outcome = insideFrame(x, y) ? (input.saved ? "saved" : "goal") : "missed";
+    if (gk) {
+      if (!inRange(gk.x, gk.y)) return { error: "Posição do goleiro inválida." };
+      row.gk_x = gk.x;
+      row.gk_y = gk.y;
+    }
   } else if (!insideFrame(x, y)) {
     return { error: "Gol tem que ser dentro da trave." };
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("goal_events")
-    .insert({ match_id: matchId, kind, side, x, y, outcome, gk_dive: gkDive })
-    .select("id")
-    .single();
+  const { data, error } = await supabase.from("goal_events").insert(row).select("id").single();
   if (error) return { error: `Erro ao salvar: ${error.message}` };
   return { id: data.id as string };
 }
@@ -163,4 +165,23 @@ export async function removeGoalEvent(id: string): Promise<{ error?: string }> {
   const supabase = await createClient();
   const { error } = await supabase.from("goal_events").delete().eq("id", id);
   return error ? { error: `Erro ao remover: ${error.message}` } : {};
+}
+
+// Quick score buttons on the match page: saves the score right away (mid-match, nobody should have to press Salvar).
+export async function setScore(matchId: string, goalsFor: number, goalsAgainst: number): Promise<{ error?: string }> {
+  if (!UUID.test(matchId)) return { error: "Partida inválida." };
+  const ok = (n: number) => Number.isInteger(n) && n >= 0 && n <= 99;
+  if (!ok(goalsFor) || !ok(goalsAgainst)) return { error: "Placar inválido (0 a 99)." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("matches")
+    .update({ goals_for: goalsFor, goals_against: goalsAgainst, status: "complete" })
+    .eq("id", matchId)
+    .is("ea_match_id", null) // EA's score wins once linked
+    .select("id");
+  if (error) return { error: `Erro ao salvar o placar: ${error.message}` };
+  if (!data?.length) return { error: "Placar não salvo (partida não encontrada ou já vinculada ao EA)." };
+  refresh();
+  return {};
 }
