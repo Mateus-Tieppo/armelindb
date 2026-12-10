@@ -94,18 +94,18 @@ export function GoalHeatmaps({ events }: { events: GoalEvent[] }) {
     <div className="stack">
       <HeatmapLegend />
       <div className="heatmap-grid">
-        <Heat title="Nossos gols" hint="pontos fracos do goleiro deles" events={pick("goal", "for")} />
-        <Heat title="Nossos pênaltis" hint="onde batemos" events={ourPens}>
+        <Heat title="Nossos gols" events={pick("goal", "for")} />
+        <Heat title="Nossos pênaltis" events={ourPens}>
           <PenaltySummary events={ourPens} />
         </Heat>
-        <Heat title="Goleiro deles nos pênaltis" hint="pra onde ele vai" events={ourPens} keeper>
+        <Heat title="Goleiro deles nos pênaltis" events={ourPens} keeper>
           <KeeperSummary events={ourPens} />
         </Heat>
-        <Heat title="Gols deles" hint="onde eles finalizam" events={pick("goal", "against")} />
-        <Heat title="Pênaltis deles" hint="onde os batedores chutam" events={theirPens}>
+        <Heat title="Gols deles" events={pick("goal", "against")} />
+        <Heat title="Pênaltis deles" events={theirPens}>
           <PenaltySummary events={theirPens} />
         </Heat>
-        <Heat title="Nosso goleiro nos pênaltis" hint="pra onde fomos" events={theirPens} keeper>
+        <Heat title="Nosso goleiro nos pênaltis" events={theirPens} keeper>
           <KeeperSummary events={theirPens} />
         </Heat>
       </div>
@@ -115,13 +115,11 @@ export function GoalHeatmaps({ events }: { events: GoalEvent[] }) {
 
 function Heat({
   title,
-  hint,
   events,
   keeper = false,
   children,
 }: {
   title: string;
-  hint: string;
   events: GoalEvent[];
   keeper?: boolean;
   children?: ReactNode;
@@ -130,7 +128,7 @@ function Heat({
   return (
     <figure className="heatmap">
       <figcaption>
-        <b>{title}</b> <span className="muted">({hint}) · {n}</span>
+        <b>{title}</b>
       </figcaption>
       {n === 0 ? (
         <p className="muted heatmap-empty">Nada marcado ainda.</p>

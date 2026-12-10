@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, useTransition, type MouseEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type MouseEvent } from "react";
 import { addGoalEvent, removeGoalEvent } from "../actions";
+import { useMatchScore, type ScoreSide } from "./MatchScore";
 import { InlineKeeper, InlineMark, KeeperIcon, ShotMarker } from "@/components/GoalMarks";
 import {
   EVENT_TYPES,
@@ -29,21 +30,23 @@ type Point = { x: number; y: number };
 // its own marks. Each event is saved right away; the list below the goal undoes.
 // Penalties: tick "Goleiro defendeu" and click where he saved it (one click: keeper and ball on one spot), or
 // click the shot and then where the keeper went (shown as a keeper icon). In dev without Supabase (`demo`), clicks only change local state.
+// Goals: "Somar no placar" (ticked by default) also adds the goal to the score. The +1 buttons in the score row open
+// the matching goal tab here with it unticked, since that goal is already counted.
 export function GoalPlacement({
   matchId,
   initial,
-  goalsFor,
-  goalsAgainst,
   demo = false,
 }: {
   matchId: string;
   initial: GoalEvent[];
-  goalsFor: number | null;
-  goalsAgainst: number | null;
   demo?: boolean;
 }) {
+  const score = useMatchScore();
   const [events, setEvents] = useState(initial);
   const [type, setType] = useState<TypeKey>("goal-for");
+  const [addToScore, setAddToScore] = useState(true);
+  const [fromButton, setFromButton] = useState(false); // opened by +1: this goal is already in the score
+  const rootRef = useRef<HTMLDivElement>(null);
   const [saved, setSaved] = useState(false);
   const [pendingShot, setPendingShot] = useState<Point | null>(null); // penalty shot waiting for the keeper click
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +62,24 @@ export function GoalPlacement({
     setPendingShot(null);
     setSaved(false);
     setError(null);
+    setAddToScore(true);
+    setFromButton(false);
   }
+
+  // +1 in the score row: open that side's goal tab and bring the goal into view.
+  const { onPlaceRequest } = score;
+  useEffect(() => {
+    onPlaceRequest((side: ScoreSide) => {
+      setType(side === "for" ? "goal-for" : "goal-against");
+      setPendingShot(null);
+      setSaved(false);
+      setError(null);
+      setAddToScore(false);
+      setFromButton(true);
+      rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => onPlaceRequest(null);
+  }, [onPlaceRequest]);
 
   function pointFrom(e: MouseEvent<SVGSVGElement>): Point {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -92,6 +112,9 @@ export function GoalPlacement({
     };
     setPendingShot(null);
     setSaved(false);
+    if (!isPenalty && addToScore && !score.linked) score.bump(current.side, 1);
+    setAddToScore(true);
+    setFromButton(false);
     setEvents((list) => [...list, draft]);
     if (demo) return;
     startTransition(async () => {
@@ -119,12 +142,12 @@ export function GoalPlacement({
 
   const count = (kind: string, side: string) => events.filter((e) => e.kind === kind && e.side === side).length;
   const scoreHint = (side: "for" | "against") => {
-    const total = side === "for" ? goalsFor : goalsAgainst;
+    const total = side === "for" ? score.gf : score.ga;
     return total == null ? "" : ` de ${total}`;
   };
 
   return (
-    <div className="goal-tabs">
+    <div className="goal-tabs" ref={rootRef}>
       <menu role="tablist" aria-label="O que marcar">
         {EVENT_TYPES.map((t) => (
           <button
@@ -146,14 +169,28 @@ export function GoalPlacement({
           {/* Fixed height so the goal doesn't move between tabs and steps. */}
           <div className="goal-instructions">
             {!isPenalty && (
-              <p>
-                Clique onde a bola entrou, visto de trás de quem chutou.
+              <div className="field-row goal-options">
+                {fromButton ? <b>Clique onde a bola entrou.</b> : <span>Clique onde a bola entrou.</span>}
+                {!score.linked && (
+                  <>
+                    <input
+                      type="checkbox"
+                      id="add-to-score"
+                      checked={addToScore}
+                      onChange={(e) => {
+                        setAddToScore(e.target.checked);
+                        setFromButton(false);
+                      }}
+                    />
+                    <label htmlFor="add-to-score">Somar no placar</label>
+                    {fromButton && <span className="muted">(já somado pelo +1)</span>}
+                  </>
+                )}
                 <span className="muted">
-                  {" "}
                   Marcados: {count(current.kind, current.side)}
                   {scoreHint(current.side)}.
                 </span>
-              </p>
+              </div>
             )}
             {isPenalty && !pendingShot && (
               <div className="field-row goal-options">
