@@ -176,7 +176,9 @@ Assumption: **only one person logs a given game**, so there's no handling for tw
    The score is optional.
 2. **After the game, the EA import fills in the draft.** For each EA match, look for an open draft with
    - the **same opponent** (EA club ID, current name or alias), and
-   - `started_at` inside a **time window** before EA's timestamp (initially about 30 min; tune it with real games).
+   - `started_at` inside a **time window around EA's timestamp**, which is the **kickoff** (confirmed 2026-12-10).
+     The draft is opened around kickoff, a bit before or during the game, so the window starts at about 10 min
+     before kickoff and ends at about 25 min after (a Pro Clubs match lasts about 15–20 min). Tune it with real games.
 
    | Found | Action |
    |---|---|
