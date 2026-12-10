@@ -165,7 +165,9 @@ input.score {
 .marker { stroke: #1b1b1b; stroke-width: 1.5; }
 .marker-for { fill: #2e9e2e; }
 .marker-against { fill: #d03030; }
-.marker-hollow { fill: #ffffff; }
+.marker-hollow { fill: none; stroke-width: 2.5; }
+.marker-hollow.marker-for { stroke: #2e9e2e; }
+.marker-hollow.marker-against { stroke: #d03030; }
 .marker-cross { fill: none; stroke-width: 3; }
 .marker-cross.marker-for { stroke: #2e9e2e; }
 .marker-cross.marker-against { stroke: #d03030; }
@@ -282,30 +284,16 @@ input.score {
 
 .heatmap-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 16px;
-  max-width: 900px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 14px;
 }
 
-.heatmap-grid-4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  max-width: none;
-  gap: 10px;
-}
-
-.heatmap-grid-4 figcaption .muted {
+.heatmap-grid figcaption .muted {
   display: block;
 }
 
-@media (max-width: 900px) {
-  .heatmap-grid-4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .heatmap-grid,
-  .heatmap-grid-4 {
+@media (max-width: 760px) {
+  .heatmap-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -340,16 +328,10 @@ input.score {
   border: 1px solid #7f9db9;
 }
 
-.heat-count {
-  font: bold 13px Tahoma, sans-serif;
-  fill: #1b1b1b;
-  pointer-events: none;
-}
-
-.heat-count-dark { fill: #ffffff; }
 .heat-dot { fill: #ffffff; stroke: #1b1b1b; stroke-width: 1.5; }
 .heat-dot-saved { fill: #1b1b1b; stroke: #ffffff; }
 .heat-miss { stroke: #777; stroke-width: 2.5; fill: none; }
+.heat-thirds { stroke: #1b1b1b; stroke-opacity: 0.25; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
 
 .heat-legend {
   display: inline-flex;

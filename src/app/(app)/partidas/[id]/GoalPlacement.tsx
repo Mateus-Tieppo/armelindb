@@ -26,8 +26,8 @@ type Point = { x: number; y: number };
 
 // One tab per kind of event (our goals, their goals, our penalties, their penalties); each tab's goal shows only
 // its own marks. Each event is saved right away; the list below the goal undoes.
-// Penalties: tick "Goleiro defendeu" and click the shot (one click), or click the shot and then where the keeper
-// went (shown as a keeper icon). In dev without Supabase (`demo`), clicks only change local state.
+// Penalties: tick "Goleiro defendeu" and click where he saved it (one click: keeper and ball on one spot), or
+// click the shot and then where the keeper went (shown as a keeper icon). In dev without Supabase (`demo`), clicks only change local state.
 export function GoalPlacement({
   matchId,
   initial,
@@ -73,7 +73,7 @@ export function GoalPlacement({
       return save(p, null);
     }
     if (pendingShot) return save(pendingShot, p); // second click: the keeper
-    if (saved && insideFrame(p.x, p.y)) return save(p, null); // saved: the keeper was where the ball was
+    if (saved && insideFrame(p.x, p.y)) return save(p, p); // saved: the keeper was where the ball was
     setPendingShot(p);
   }
 
@@ -159,7 +159,7 @@ export function GoalPlacement({
                 <input type="checkbox" id="pen-saved" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
                 <label htmlFor="pen-saved">Goleiro defendeu</label>
                 <span className="muted">
-                  · {saved ? "Clique onde a bola foi." : "1º clique: onde a bola foi (fora da trave = perdido)."}
+                  · {saved ? "Clique onde o goleiro defendeu." : "1º clique: onde a bola foi (fora da trave = perdido)."}
                 </span>
               </div>
             )}
@@ -240,9 +240,10 @@ function GoalBackground() {
 function EventMarks({ ev }: { ev: GoalEvent }) {
   const shot = toSvg(ev.x, ev.y);
   const gk = ev.gk_x != null && ev.gk_y != null ? toSvg(ev.gk_x, ev.gk_y) : null;
+  const apart = gk != null && Math.hypot(gk.cx - shot.cx, gk.cy - shot.cy) > 1; // a save puts both on one spot
   return (
     <g>
-      {gk && <line x1={shot.cx} y1={shot.cy} x2={gk.cx} y2={gk.cy} className="keeper-link" />}
+      {gk && apart && <line x1={shot.cx} y1={shot.cy} x2={gk.cx} y2={gk.cy} className="keeper-link" />}
       {gk && (
         <g transform={`translate(${gk.cx} ${gk.cy})`}>
           <KeeperIcon />

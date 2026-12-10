@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { GoalHeatmap, HeatmapLegend } from "./GoalHeatmap";
 import { formatDate, formatScore, RESULT_LABEL } from "@/lib/format";
-import { GK_SIDE_LABELS, gkSide, type GkSide, type GoalEvent } from "@/lib/goal";
+import { GK_SIDE_LABELS, gkSide, keeperPoint, type GkSide, type GoalEvent } from "@/lib/goal";
 import { GK_TYPES, tagLabel } from "@/lib/tags";
 
 // What we know about an opponent, built from all matches against them. Shown on the team page and at the top of
@@ -84,25 +84,29 @@ export function TeamSummary({ matches, showForm = false }: { matches: ScoutMatch
   );
 }
 
-// The four goal heatmaps: our goals, their goals, our penalties, their penalties.
-// `compact`: four in a row (match page), to leave room for the form below.
-export function GoalHeatmaps({ events, compact = false }: { events: GoalEvent[]; compact?: boolean }) {
+// The six goal heatmaps, in two rows: us attacking (our goals, our penalties, where their keeper went on them)
+// and them attacking (their goals, their penalties, where our keeper went).
+export function GoalHeatmaps({ events }: { events: GoalEvent[] }) {
   const pick = (kind: string, side: string) => events.filter((e) => e.kind === kind && e.side === side);
   const ourPens = pick("penalty", "for");
   const theirPens = pick("penalty", "against");
   return (
     <div className="stack">
       <HeatmapLegend />
-      <div className={compact ? "heatmap-grid heatmap-grid-4" : "heatmap-grid"}>
+      <div className="heatmap-grid">
         <Heat title="Nossos gols" hint="pontos fracos do goleiro deles" events={pick("goal", "for")} />
-        <Heat title="Gols deles" hint="onde eles finalizam" events={pick("goal", "against")} />
-        <Heat title="Nossos pênaltis" hint="contra o goleiro deles" events={ourPens} penalty>
+        <Heat title="Nossos pênaltis" hint="onde batemos" events={ourPens}>
           <PenaltySummary events={ourPens} />
-          <KeeperSummary events={ourPens} who="Goleiro deles" />
         </Heat>
-        <Heat title="Pênaltis deles" hint="onde os batedores chutam" events={theirPens} penalty>
+        <Heat title="Goleiro deles nos pênaltis" hint="pra onde ele vai" events={ourPens} keeper>
+          <KeeperSummary events={ourPens} />
+        </Heat>
+        <Heat title="Gols deles" hint="onde eles finalizam" events={pick("goal", "against")} />
+        <Heat title="Pênaltis deles" hint="onde os batedores chutam" events={theirPens}>
           <PenaltySummary events={theirPens} />
-          <KeeperSummary events={theirPens} who="Nosso goleiro" />
+        </Heat>
+        <Heat title="Nosso goleiro nos pênaltis" hint="pra onde fomos" events={theirPens} keeper>
+          <KeeperSummary events={theirPens} />
         </Heat>
       </div>
     </div>
@@ -113,26 +117,27 @@ function Heat({
   title,
   hint,
   events,
-  penalty = false,
+  keeper = false,
   children,
 }: {
   title: string;
   hint: string;
   events: GoalEvent[];
-  penalty?: boolean;
+  keeper?: boolean;
   children?: ReactNode;
 }) {
+  const n = keeper ? events.filter((e) => keeperPoint(e)).length : events.length;
   return (
     <figure className="heatmap">
       <figcaption>
-        <b>{title}</b> <span className="muted">({hint}) · {events.length}</span>
+        <b>{title}</b> <span className="muted">({hint}) · {n}</span>
       </figcaption>
-      {events.length === 0 ? (
+      {n === 0 ? (
         <p className="muted heatmap-empty">Nada marcado ainda.</p>
       ) : (
-        <GoalHeatmap events={events} penalty={penalty} label={`${title}: ${events.length}`} />
+        <GoalHeatmap events={events} mode={keeper ? "keeper" : "shots"} label={`${title}: ${n}`} />
       )}
-      {events.length > 0 && children}
+      {n > 0 && children}
     </figure>
   );
 }
@@ -146,16 +151,18 @@ function PenaltySummary({ events }: { events: GoalEvent[] }) {
   );
 }
 
-// Which side the keeper went, and how often that was the side of the shot.
-function KeeperSummary({ events, who }: { events: GoalEvent[]; who: string }) {
-  const known = events.filter((e) => e.gk_x != null);
-  if (known.length === 0) return null;
+// Which third the keeper went to, and how often that was the third the ball went to.
+function KeeperSummary({ events }: { events: GoalEvent[] }) {
+  const known = events.flatMap((e) => {
+    const k = keeperPoint(e);
+    return k ? [{ k, e }] : [];
+  });
   const sides: GkSide[] = ["left", "center", "right"];
-  const c = (s: GkSide) => known.filter((e) => gkSide(e.gk_x!) === s).length;
-  const right = known.filter((e) => gkSide(e.gk_x!) === gkSide(e.x)).length;
+  const c = (s: GkSide) => known.filter(({ k }) => gkSide(k.x) === s).length;
+  const right = known.filter(({ k, e }) => gkSide(k.x) === gkSide(e.x)).length;
   return (
     <p className="muted">
-      {who} foi: {sides.map((s) => `${GK_SIDE_LABELS[s]} ${c(s)}`).join(" · ")} — acertou o lado em {right} de {known.length}
+      {sides.map((s) => `${GK_SIDE_LABELS[s]} ${c(s)}`).join(" · ")} — acertou o lado em {right} de {known.length}
     </p>
   );
 }
