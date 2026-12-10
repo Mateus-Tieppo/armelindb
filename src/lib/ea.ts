@@ -1,5 +1,4 @@
-// EA Pro Clubs public JSON endpoints (unofficial). EA blocks server-side requests, so the site never
-// calls these: a member opens the link in their browser and pastes the result into /importar.
+// EA endpoint configuration for the GitHub Actions importer.
 
 // Crossplay pool (PS5 / Xbox Series / PC) in FC 27.
 export const EA_PLATFORM = "common-gen5";
@@ -18,11 +17,6 @@ export function getEaClubId(): string | null {
 export function eaMatchesUrl(clubId: string, matchType: string) {
   const q = new URLSearchParams({ platform: EA_PLATFORM, clubIds: clubId, matchType });
   return `https://proclubs.ea.com/api/fc/clubs/matches?${q}`;
-}
-
-export function eaClubSearchUrl(clubName: string) {
-  const q = new URLSearchParams({ platform: EA_PLATFORM, clubName });
-  return `https://proclubs.ea.com/api/fc/allTimeLeaderboard/search?${q}`;
 }
 
 // EA clubs.matchType codes seen in the data.

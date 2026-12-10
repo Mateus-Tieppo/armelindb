@@ -161,8 +161,7 @@ Optional image attachment of the post-match stats screen; later, AI could read t
 
 ## EA match import (built, 2026-12-10)
 
-EA's unofficial Pro Clubs endpoints return JSON. A member opens the EA link for our club, presses Ctrl+A and Ctrl+C, and pastes into **Importar do EA**
-(`/importar`). The database function `import_ea_matches()` then:
+The scheduled GitHub Actions workflow fetches recent matches from EA. Members can also run it from **Atualizar partidas do EA** in the match-linking window. The database function `import_ea_matches()` then:
 
 - skips matches already imported (by EA `matchId`) and matches that don't involve our club;
 - finds the opponent by **EA club ID** first (follows in-game renames, and the old name becomes an alias), then by
@@ -170,21 +169,13 @@ EA's unofficial Pro Clubs endpoints return JSON. A member opens the EA link for 
 - stores score, date and type, plus the **whole raw EA match** in `matches.ea_data`.
 
 What the data contains and what it lacks: [EA_DATA.md](EA_DATA.md). It only returns the last 5 matches
-per type, so import after every session. Our club ID (Armelin FC = **622407**) is the env var `NEXT_PUBLIC_EA_CLUB_ID`.
-
-### Plan: automatic EA retrieval (not built)
-
-Wanted: matches imported automatically, with no paste. `import_ea_matches()` already takes the raw JSON, so it
-only needs a new data source.
-
-For now, a member imports by paste after each session (about 10 seconds; EA keeps only the last 5 per type).
+per type with the current request. Our club ID (Armelin FC = **622407**) is the env var `NEXT_PUBLIC_EA_CLUB_ID`.
 
 ### Notes during the game + EA data afterwards (drafts and merging): built 2026-12-11
 
 The problem: EA creates nothing when a game starts. There's no per-game URL or ID. A match only appears in EA's
 list **after it ends** (`matchId` and `timestamp`). So notes taken during the game always exist before EA's record, and
-the two have to be merged afterwards. This applies to the paste import as well as any future automatic import;
-only the data source changes.
+the two have to be merged afterwards. The scheduled and on-demand runs use the same merge rules.
 
 Assumption: **only one person logs a given game**, so there's no handling for two people editing the same game.
 

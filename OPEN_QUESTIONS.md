@@ -27,7 +27,7 @@ add the keep-alive secrets, and import the repo in Vercel.
 - Platform: we play on PC. It doesn't matter for the site (crossplay), so there's no platform field.
 - Q19's "point for later": AI replay analysis, now planned as phase 2.
 - Where they attack/defend: only through AI; it isn't entered by hand.
-- EA endpoints: we import by paste (see EA_DATA.md).
+- EA endpoints: the scheduled workflow imports recent matches (see EA_DATA.md).
 - Hosting: no notebook, no Render. Vercel + Supabase + GitHub Actions.
 - Automatic EA retrieval: not built yet (see CONTEXT.md, "Plan: automatic EA retrieval").
 - Login: Supabase e-mail + password, not Discord.

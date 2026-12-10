@@ -8,9 +8,9 @@ Checked on 2026-12-10 against live FC 27 data.
   `matchType` is `leagueMatch`, `playoffMatch` or `friendlyMatch`.
 - Club search (to find a club ID): `https://proclubs.ea.com/api/fc/allTimeLeaderboard/search?platform=common-gen5&clubName=<name>`.
   (`/clubs/search` now returns 404.)
-- A member opens it in the browser and pastes the page into `/importar`.
+- The match-linking window has an **Atualizar partidas do EA** button. It starts the existing import workflow and refreshes the page after the workflow completes.
 - It's unofficial and undocumented, so EA can change or remove it at any time. Manual entry stays available.
-- The manual import link requests the default window (five matches per type). The community client documents up to ten with `maxResultCount`, with no pagination. Import regularly to keep older matches in Supabase.
+- The workflow requests the default window (five matches per type). The community client documents up to ten with `maxResultCount`, with no pagination.
 - The existing scheduled importer uses ordinary JSON requests and reports failures. The statistics API below reads previously imported rows.
 
 ## What one match contains

@@ -83,8 +83,7 @@ async function OverviewView() {
         <div className="stack">
           {all.games === 0 ? (
             <p>
-              Nenhuma partida com placar ainda. <Link href="/importar">Importar do EA</Link> ou{" "}
-              <Link href="/partidas/nova">registrar uma partida</Link>.
+              Nenhuma partida com placar ainda. <Link href="/partidas/nova">Registrar uma partida</Link>.
             </p>
           ) : (
             <>

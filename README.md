@@ -69,7 +69,6 @@ src/
     (app)/                 everything behind login
       layout.tsx           member gate (behind <Suspense>) + taskbar
       page.tsx             Times: opponents with W/D/L, search
-      importar/            paste-import of EA matches (server action → import_ea_matches())
       partidas/nova/       start a match (draft) + list of matches without EA data
       partidas/[id]/       match editor: score, shootout, GK type, tags, notes, goal placement; link to EA; delete
       partidas/actions.ts  server actions: start, save, delete, merge, goal events
@@ -101,7 +100,7 @@ supabase/
   `npm run test:db`.
 - **Cache Components:** anything that reads cookies or the session must render inside `<Suspense>`, or the build fails.
   The `(app)` layout already wraps every page in a member gate behind `<Suspense>`.
-- **EA data:** a member pastes the JSON from their browser. The full raw match is
+- **EA data:** GitHub Actions imports matches on a schedule and on demand from the match page. The full raw match is
   stored in `matches.ea_data`, so new stats can be extracted later without re-importing. See [EA_DATA.md](EA_DATA.md).
 
 ## Working on it
