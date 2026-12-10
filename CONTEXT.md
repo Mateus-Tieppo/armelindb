@@ -102,7 +102,9 @@ Every match adds more data to that opponent's record.
   general team notes (`teams.notes`), all matches with tags/notes. Actions: rename, merge (`merge_teams()`;
   refused for two different EA clubs). The teams list search also matches old names.
 - **Registrar partida**: quick form; full details optional / collapsible.
-- **Geral (overview)**: our overall record, most-played opponents, totals.
+- **Geral (overview)**, `/geral` (built 2026-12-11): overall record, points percentage, goal difference, last 10
+  results, matches still without EA data, most-played opponents, "Pedras no sapato" (worst wins-minus-losses,
+  2+ games) and "Fregueses" (best). Reads only `team_records` and `matches`.
 
 ## Stack
 
