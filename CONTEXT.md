@@ -52,8 +52,9 @@ Every match adds more data to that opponent's record.
 ### Match
 
 - Minimum: opponent, our goals, their goals, date (defaults to now).
-- Optional: went to penalties? shootout result, formation/style tags, notes, penalty kicks,
-  shot placements.
+- Optional: went to penalties? shootout result, their GK human/AI, a few style tags, notes, penalty kicks,
+  goal placements.
+- **Not tracked** (decided 2026-12-11): their formation, how full their squad is.
 - No game mode field.
 - Our own lineup and scorers are **not** tracked. The site is about the opponent.
 
@@ -62,12 +63,13 @@ Every match adds more data to that opponent's record.
 - Both **quick tags** (tap to add) and **free text**.
 - Notes exist **per match** and **per team** (general scouting notes). The team page
   shows the per-match notes aggregated alongside the general ones.
-- Tag catalog: draft in [TAGS.md](TAGS.md), under review. The minimum form is not final; we'll
-  decide it once the app is usable.
+- Tags: a **short list** of 7 (decided 2026-12-11) in `src/lib/tags.ts`. The longer idea list stays in
+  [TAGS.md](TAGS.md) to pick from later. Tags saved under ids that are later removed still show and can be unticked.
 
-### Placement data and heatmaps
+### Placement data and heatmaps (placing built 2026-12-11; heatmaps come with the team page)
 
-- **Free placement**: click anywhere on a drawn goal or pitch. We store normalized coordinates
+- **Free placement**: click anywhere on a drawn goal (no pitch: decided 2026-12-11, goals only, no shot origin,
+  no saves). We store normalized coordinates
   (`x`, `y` in 0..1, allowing slightly outside the frame for misses).
 - Points from every match against the same team are combined into **heatmaps** on the team page.
 - Coordinate convention: seen from **behind the shooter** (as the game camera shows it).
@@ -77,8 +79,11 @@ Every match adds more data to that opponent's record.
 |---|---|---|---|
 | Their penalty kick | goal | result (goal/saved/missed) | where their takers shoot |
 | Our penalty kick | goal | their GK dive (left/center/right), result | their GK's dive habits, where we beat him |
-| Open-play goal **we scored** | goal, plus shot origin on the pitch (optional) | — | their GK's weak spots |
-| Open-play goal **we conceded** | goal, plus shot origin on the pitch (optional) | — | where they finish from and to |
+| Open-play goal **we scored** | goal | — | their GK's weak spots |
+| Open-play goal **we conceded** | goal | — | where they finish |
+
+- Stored in `goal_events` (`kind` goal/penalty, `side` for/against, `x`, `y`, `outcome`, `gk_dive`). Each click is
+  saved immediately on the match page; a penalty clicked outside the frame is recorded as missed.
 
 - Where they attack and defend (pitch zones) is **not** entered by hand. It's only planned through AI replay analysis.
 

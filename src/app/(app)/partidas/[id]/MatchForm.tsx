@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { saveMatch, type FormState } from "../actions";
-import { FORMATIONS, GK_TYPES, SQUADS, TAG_GROUPS } from "@/lib/tags";
+import { GK_TYPES, TAGS } from "@/lib/tags";
 
 export type MatchFormData = {
   id: string;
@@ -12,9 +12,7 @@ export type MatchFormData = {
   goals_against: number | null;
   penalties_for: number | null;
   penalties_against: number | null;
-  formation: string | null;
   gk_type: string | null;
-  squad: string | null;
   tags: string[];
   notes: string;
 };
@@ -113,39 +111,27 @@ export function MatchForm({ match, teamNames }: { match: MatchFormData; teamName
 
       <fieldset>
         <legend>Adversário</legend>
-        <div className="form-grid">
-          <div className="field-row-stacked">
-            <label htmlFor="formation">Formação</label>
-            <select id="formation" name="formation" defaultValue={match.formation ?? ""}>
-              <option value="">—</option>
-              {FORMATIONS.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
+        <div className="stack">
+          <RadioGroup name="gk_type" label="Goleiro deles" options={GK_TYPES} value={match.gk_type} />
+          <div className="tag-list">
+            {TAGS.map((tag) => (
+              <span className="field-row" key={tag.id}>
+                <input type="checkbox" id={`tag-${tag.id}`} name="tags" value={tag.id} defaultChecked={tags.has(tag.id)} />
+                <label htmlFor={`tag-${tag.id}`}>{tag.label}</label>
+              </span>
+            ))}
+            {match.tags
+              .filter((t) => !TAGS.some((x) => x.id === t))
+              .map((t) => (
+                // Tags from the old, longer list: kept unless unticked.
+                <span className="field-row" key={t}>
+                  <input type="checkbox" id={`tag-${t}`} name="tags" value={t} defaultChecked />
+                  <label htmlFor={`tag-${t}`}>{t}</label>
+                </span>
               ))}
-            </select>
           </div>
-          <RadioGroup name="gk_type" label="Goleiro" options={GK_TYPES} value={match.gk_type} />
-          <RadioGroup name="squad" label="Elenco" options={SQUADS} value={match.squad} />
         </div>
       </fieldset>
-
-      <div className="tag-grid">
-        {TAG_GROUPS.map((group) => (
-          <fieldset key={group.key}>
-            <legend>{group.label}</legend>
-            {group.tags.map((tag) => {
-              const id = `${group.key}.${tag.key}`;
-              return (
-                <div className="field-row" key={id}>
-                  <input type="checkbox" id={`tag-${id}`} name="tags" value={id} defaultChecked={tags.has(id)} />
-                  <label htmlFor={`tag-${id}`}>{tag.label}</label>
-                </div>
-              );
-            })}
-          </fieldset>
-        ))}
-      </div>
 
       <div className="field-row-stacked">
         <label htmlFor="notes">Anotações</label>

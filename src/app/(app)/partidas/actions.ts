@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { ALL_TAG_IDS, FORMATIONS, GK_TYPES, SQUADS } from "@/lib/tags";
+import { GK_TYPES } from "@/lib/tags";
+import { X_MAX, X_MIN, Y_MAX, insideFrame } from "@/lib/goal";
 
 // All authorization is RLS + the SQL functions; these actions only validate input.
 
@@ -81,13 +82,10 @@ export async function saveMatch(_prev: FormState, formData: FormData): Promise<F
     update.penalties_against = null;
   }
 
-  const formation = text(formData, "formation");
-  update.formation = (FORMATIONS as readonly string[]).includes(formation) ? formation : null;
   const gk = text(formData, "gk_type");
   update.gk_type = GK_TYPES.some((g) => g.key === gk) ? gk : null;
-  const squad = text(formData, "squad");
-  update.squad = SQUADS.some((s) => s.key === squad) ? squad : null;
-  update.tags = formData.getAll("tags").map(String).filter((t) => ALL_TAG_IDS.has(t)).sort();
+  // Known ids plus any older ids still ticked; shape-checked so nothing arbitrary is stored.
+  update.tags = [...new Set(formData.getAll("tags").map(String).filter((t) => /^[a-z_]+\.[a-z_]+$/.test(t)))].sort();
   const notes = String(formData.get("notes") ?? "").replace(/\r\n/g, "\n").trim();
   if (notes.length > 5000) return { error: "Anotações longas demais (máx. 5000 caracteres)." };
   update.notes = notes;
@@ -119,4 +117,50 @@ export async function mergeMatches(_prev: FormState, formData: FormData): Promis
   if (formData.get("redirect") === "1") redirect(`/partidas/${data}`);
   refresh();
   return { savedAt: new Date().toISOString() };
+}
+
+// ---- Goal placement (each click is saved on its own, so nothing is lost if the form isn't saved)
+
+export type GoalEventInput = {
+  matchId: string;
+  kind: string;
+  side: string;
+  x: number;
+  y: number;
+  outcome: string | null;
+  gkDive: string | null;
+};
+
+export async function addGoalEvent(input: GoalEventInput): Promise<{ id?: string; error?: string }> {
+  const { matchId, kind, side, x, y } = input;
+  if (!UUID.test(matchId)) return { error: "Partida inválida." };
+  if (kind !== "goal" && kind !== "penalty") return { error: "Tipo inválido." };
+  if (side !== "for" && side !== "against") return { error: "Lado inválido." };
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x < X_MIN || x > X_MAX || y < 0 || y > Y_MAX) {
+    return { error: "Posição inválida." };
+  }
+  let outcome: string | null = null;
+  let gkDive: string | null = null;
+  if (kind === "penalty") {
+    outcome = insideFrame(x, y) ? (input.outcome === "saved" ? "saved" : "goal") : "missed";
+    if (side === "for" && ["left", "center", "right"].includes(input.gkDive ?? "")) gkDive = input.gkDive;
+  } else if (!insideFrame(x, y)) {
+    return { error: "Gol tem que ser dentro da trave." };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("goal_events")
+    .insert({ match_id: matchId, kind, side, x, y, outcome, gk_dive: gkDive })
+    .select("id")
+    .single();
+  if (error) return { error: `Erro ao salvar: ${error.message}` };
+  return { id: data.id as string };
+}
+
+export async function removeGoalEvent(id: string): Promise<{ error?: string }> {
+  if (!UUID.test(id)) return { error: "Marcação inválida." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("goal_events").delete().eq("id", id);
+  return error ? { error: `Erro ao remover: ${error.message}` } : {};
 }

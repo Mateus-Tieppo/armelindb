@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { EA_MATCH_TYPE_LABELS } from "@/lib/ea";
 import { formatDateTime, formatScore } from "@/lib/format";
 import { MatchForm, type MatchFormData } from "./MatchForm";
+import { GoalPlacement } from "./GoalPlacement";
+import type { GoalEvent } from "@/lib/goal";
 import { DeleteMatchButton, LinkEaForm, type EaCandidate } from "./MatchActions";
 
 type MatchRow = Omit<MatchFormData, "opponent" | "linkedToEa"> & {
@@ -34,7 +36,7 @@ async function MatchView({ params }: Pick<PageProps<"/partidas/[id]">, "params">
   const { id } = await params;
   const data = await loadMatch(id);
   if (!data) notFound();
-  const { match, teamNames, candidates } = data;
+  const { match, teamNames, candidates, events, demo } = data;
   const linked = match.ea_match_id != null;
 
   const status = [
@@ -48,6 +50,16 @@ async function MatchView({ params }: Pick<PageProps<"/partidas/[id]">, "params">
         <MatchForm
           match={{ ...match, opponent: match.teams?.name ?? "", linkedToEa: linked }}
           teamNames={teamNames}
+        />
+      </Window>
+
+      <Window title="Gols e pênaltis">
+        <GoalPlacement
+          matchId={match.id}
+          initial={events}
+          goalsFor={match.goals_for}
+          goalsAgainst={match.goals_against}
+          demo={demo}
         />
       </Window>
 
@@ -78,7 +90,7 @@ async function loadMatch(id: string) {
     .from("matches")
     .select(
       "id, team_id, status, started_at, played_at, goals_for, goals_against, penalties_for, penalties_against, " +
-        "formation, gk_type, squad, tags, notes, ea_match_id, ea_match_type, teams(name)",
+        "gk_type, tags, notes, ea_match_id, ea_match_type, teams(name)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -86,7 +98,15 @@ async function loadMatch(id: string) {
   if (!match) return null;
   const m = match as unknown as MatchRow;
 
-  const { data: teams } = await supabase.from("teams").select("name").order("name").limit(2000);
+  const [{ data: teams }, { data: events, error: eventsError }] = await Promise.all([
+    supabase.from("teams").select("name").order("name").limit(2000),
+    supabase
+      .from("goal_events")
+      .select("id, kind, side, x, y, outcome, gk_dive")
+      .eq("match_id", id)
+      .order("created_at"),
+  ]);
+  if (eventsError) throw new Error(eventsError.message);
 
   let candidates: EaCandidate[] = [];
   if (!m.ea_match_id) {
@@ -110,7 +130,13 @@ async function loadMatch(id: string) {
       }));
   }
 
-  return { match: m, teamNames: (teams ?? []).map((t) => t.name as string), candidates };
+  return {
+    match: m,
+    teamNames: (teams ?? []).map((t) => t.name as string),
+    candidates,
+    events: (events ?? []) as GoalEvent[],
+    demo: false,
+  };
 }
 
 // Dev-only sample so the form can be worked on without Supabase (see README, "Quick start").
@@ -125,14 +151,17 @@ function demoData(id: string) {
     goals_against: null,
     penalties_for: null,
     penalties_against: null,
-    formation: "4-3-3",
     gk_type: "human",
-    squad: null,
-    tags: ["defense.high_press", "gk_weak.low_corners"],
+    tags: ["defense.high_press"],
     notes: "Exemplo (modo dev, sem Supabase).",
     ea_match_id: null,
     ea_match_type: null,
     teams: { name: "Time Exemplo" },
   };
-  return { match, teamNames: ["Time Exemplo"], candidates: [] as EaCandidate[] };
+  const events: GoalEvent[] = [
+    { id: "demo-1", kind: "goal", side: "for", x: 0.12, y: 0.2, outcome: null, gk_dive: null },
+    { id: "demo-2", kind: "goal", side: "against", x: 0.85, y: 0.8, outcome: null, gk_dive: null },
+    { id: "demo-3", kind: "penalty", side: "for", x: 0.9, y: 0.15, outcome: "goal", gk_dive: "left" },
+  ];
+  return { match, teamNames: ["Time Exemplo"], candidates: [] as EaCandidate[], events, demo: true };
 }

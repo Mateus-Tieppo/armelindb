@@ -4,7 +4,7 @@ Answered items move into [CONTEXT.md](CONTEXT.md).
 
 ## Open
 
-1. **Tag catalog**: review [TAGS.md](TAGS.md) (cut, add, rename).
+1. **Tags**: the form now has a short list of 7 (`src/lib/tags.ts`). Swap any for ideas from [TAGS.md](TAGS.md).
 2. **Minimum match form**: to be decided once the app is usable.
 3. **Windows XP look**: a trial. Keep it or drop it after seeing it.
 4. **Replay AI model**: Gemini (native video) vs. Claude (frames). Compare on one real recorded match

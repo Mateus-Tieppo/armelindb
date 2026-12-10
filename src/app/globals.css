@@ -106,24 +106,71 @@ input.score {
   text-align: center;
 }
 
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
 
-.tag-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 8px;
-}
-
-.tag-grid fieldset .field-row {
-  margin: 2px 0;
+.tag-list .field-row {
+  margin: 0;
 }
 
 .match-form fieldset {
   margin: 0;
+}
+
+/* ---- Goal placement ---- */
+.goal-svg {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  cursor: crosshair;
+  border: 1px solid #7f9db9;
+  user-select: none;
+}
+
+.goal-sky { fill: #dfeaf7; }
+.goal-grass { fill: #6aa84f; }
+.goal-net { fill: #f4f7fb; }
+.goal-grid { stroke: #b9c7d8; stroke-dasharray: 3 3; stroke-width: 1; }
+.goal-frame { fill: none; stroke: #ffffff; stroke-width: 5; stroke-linejoin: miter; filter: drop-shadow(0 0 1px #555); }
+
+.marker { stroke: #1b1b1b; stroke-width: 1.5; }
+.marker-for { fill: #2e9e2e; }
+.marker-against { fill: #d03030; }
+.marker-hollow { fill: #ffffff; }
+.marker-cross { fill: none; stroke-width: 3; }
+.marker-cross.marker-for { stroke: #2e9e2e; }
+.marker-cross.marker-against { stroke: #d03030; }
+.marker-inline { vertical-align: middle; margin-right: 3px; }
+
+.goal-types,
+.goal-options {
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.goal-options {
+  min-height: 21px;
+}
+
+.goal-list {
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+}
+
+.link-button {
+  min-width: 0;
+  min-height: 0;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: #0033cc;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* ---- Taskbar ---- */

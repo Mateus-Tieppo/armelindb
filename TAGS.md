@@ -1,6 +1,7 @@
 # Tag catalog: DRAFT for review
 
-> The app reads the catalog from `src/lib/tags.ts`. Change it there; keys are stored, labels can change freely.
+> **Idea list.** The form uses only a short list of 7 from `src/lib/tags.ts` (decided 2026-12-11). Formation and
+> squad are not tracked. Pick from here when you want to swap a tag in.
 
 The labels are what the site shows (pt-BR). The keys in `code` are what we store; they won't
 change if a label is renamed. **Cut freely**: fewer tags means faster logging. Anything that doesn't fit goes in the free-text notes.
