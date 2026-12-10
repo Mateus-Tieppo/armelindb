@@ -4,16 +4,23 @@ Answered items move into [CONTEXT.md](CONTEXT.md).
 
 ## Open
 
-1. **Tags**: the form now has a short list of 7 (`src/lib/tags.ts`). Swap any for ideas from [TAGS.md](TAGS.md).
-2. **Minimum match form**: to be decided once the app is usable.
-3. **Windows XP look**: a trial. Keep it or drop it after seeing it.
-4. **Replay AI model**: Gemini (native video) vs. Claude (frames). Compare on one real recorded match
-   before building the phase-2 worker.
+1. **Replay AI model**: parked (decided 2026-12-11, not doing phase 2 yet). If it comes back: free/local options
+   first (e.g. a vision model run locally with Ollama on frames from ffmpeg), paid APIs only if the team agrees.
 
 ## Blocked on setup (you)
 
 Follow [SETUP.md](SETUP.md): create the Supabase project, enable the sign-up hook, and add the first member,
 add the keep-alive secrets, and import the repo in Vercel.
+
+## Resolved (2026-12-11, with the squad)
+
+- Tags: the squad's own 9 (`src/lib/tags.ts`); TAGS.md stays as an idea list.
+- Minimum match form: keep as is (only the opponent is required; EA fills the score).
+- Windows XP look: keep it.
+- "Armelin" review: per match, "O que funcionou" / "O que deu errado"; the opponent page lists them in
+  "Armelin contra eles".
+- Automatic EA retrieval: still not built. EA's CDN blocks non-browser requests, and a scraper would have to get
+  around that. A browser-side helper (bookmarklet run on the EA page by a member) is allowed if someone builds it.
 
 ## Resolved (2026-12-10)
 

@@ -1,19 +1,21 @@
-// Scouting vocabulary shown on the match form. Kept deliberately short (decided 2026-12-11); the longer idea
-// list is in TAGS.md. Stored ids never change; labels (pt-BR) can.
+// Scouting vocabulary shown on the match form. The longer idea list is in TAGS.md. Stored ids never change; labels (pt-BR) can.
 
 export const GK_TYPES = [
   { key: "human", label: "Humano" },
   { key: "ai", label: "IA" },
 ] as const;
 
+// The squad's own list (decided 2026-12-11 with the team). Labels are the team's slang.
 export const TAGS = [
-  { id: "defense.high_press", label: "Pressão alta" },
-  { id: "defense.low_block", label: "Retranca" },
-  { id: "attack.counter", label: "Contra-ataque" },
-  { id: "attack.long_ball", label: "Bola longa" },
-  { id: "attack.long_shots", label: "Chuta muito de fora" },
+  { id: "attack.lobbed_through_ball", label: "Enfiada por cima abuser" },
+  { id: "attack.running_goal", label: "Gol correndo" },
+  { id: "gk_weak.chip", label: "Toma gol de cavadinha" },
+  { id: "defense.madara_cdm", label: "Volante Madara" },
+  { id: "attack.vovozinha", label: "Vovozinha abuser" },
   { id: "behaviour.dirty", label: "Muita falta / jogo sujo" },
-  { id: "behaviour.quits", label: "Abandona quando perde" },
+  { id: "attack.weird_shots", label: "Chute antianatômico" },
+  { id: "attack.aerial", label: "Jogo aéreo" },
+  { id: "set_pieces.gbr_free_kick", label: "Falta do GBR" },
 ] as const;
 
 export const ALL_TAG_IDS: ReadonlySet<string> = new Set(TAGS.map((t) => t.id));

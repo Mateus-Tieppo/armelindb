@@ -89,6 +89,11 @@ export async function saveMatch(_prev: FormState, formData: FormData): Promise<F
   const notes = String(formData.get("notes") ?? "").replace(/\r\n/g, "\n").trim();
   if (notes.length > 5000) return { error: "Anotações longas demais (máx. 5000 caracteres)." };
   update.notes = notes;
+  for (const field of ["worked", "failed"] as const) {
+    const value = String(formData.get(field) ?? "").replace(/\r\n/g, "\n").trim();
+    if (value.length > 2000) return { error: "Texto do Armelin longo demais (máx. 2000 caracteres)." };
+    update[field] = value;
+  }
 
   const { error } = await supabase.from("matches").update(update).eq("id", id);
   if (error) return { error: `Erro ao salvar: ${error.message}` };
