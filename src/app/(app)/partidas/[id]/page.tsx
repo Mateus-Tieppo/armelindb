@@ -133,7 +133,7 @@ async function loadMatch(id: string) {
     .from("matches")
     .select(
       "id, team_id, status, started_at, played_at, goals_for, goals_against, penalties_for, penalties_against, " +
-        "gk_type, tags, notes, ea_match_id, ea_match_type, teams(name, notes)",
+        "gk_type, tags, notes, worked, failed, ea_match_id, ea_match_type, teams(name, notes)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -209,8 +209,10 @@ function demoData(id: string) {
     penalties_for: null,
     penalties_against: null,
     gk_type: "human",
-    tags: ["defense.high_press"],
+    tags: ["attack.running_goal"],
     notes: "Exemplo (modo dev, sem Supabase).",
+    worked: "Pressão no volante deles.",
+    failed: "",
     ea_match_id: null,
     ea_match_type: null,
     teams: { name: "Time Exemplo", notes: "Atacante 10 sempre corta pro meio. Goleiro sai mal nos cruzamentos." },
@@ -225,8 +227,8 @@ function demoData(id: string) {
   });
   const history: History = {
     matches: [
-      past(1, "2026-12-09T23:10:00Z", 3, 1, ["defense.high_press", "attack.long_shots"]),
-      past(2, "2026-12-02T22:40:00Z", 1, 1, ["defense.high_press"]),
+      past(1, "2026-12-09T23:10:00Z", 3, 1, ["attack.lobbed_through_ball", "gk_weak.chip"]),
+      past(2, "2026-12-02T22:40:00Z", 1, 1, ["attack.aerial"]),
       past(3, "2026-11-25T23:00:00Z", 0, 2),
     ],
     events: [

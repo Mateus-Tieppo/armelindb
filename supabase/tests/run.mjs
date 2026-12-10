@@ -323,6 +323,20 @@ await test("merge moves goal events from the draft to the EA match", async () =>
   });
 });
 
+await test("Armelin review: worked/failed are kept from both records when merging", async () => {
+  await as(MEMBER, async (tx) => {
+    const a = await draft(tx, "Review FC", T0 + 50000);
+    const b = await draft(tx, "Review FC", T0 + 50060);
+    await tx.query(`update public.matches set worked = 'pressão alta', failed = 'bola longa' where id = $1`, [a]);
+    await tx.query(`update public.matches set worked = 'cavadinha' where id = $1`, [b]);
+    const kept = (await one(tx, `select public.merge_matches($1, $2) as id`, [a, b])).id;
+    const row = await one(tx, `select worked, failed from public.matches where id = $1`, [kept]);
+    assert.equal(row.worked, "pressão alta\n\ncavadinha");
+    assert.equal(row.failed, "bola longa");
+    await rejects(tx, `update public.matches set worked = repeat('x', 2001) where id = $1`, [kept], /check/);
+  });
+});
+
 // ---- opponent page
 const teamId = async (tx, name) => (await one(tx, `select team_id from public.find_or_create_team($1)`, [name])).team_id;
 

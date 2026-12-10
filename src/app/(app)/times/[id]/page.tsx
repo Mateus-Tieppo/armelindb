@@ -26,6 +26,8 @@ type MatchRow = {
   gk_type: string | null;
   tags: string[];
   notes: string;
+  worked: string;
+  failed: string;
   ea_match_id: string | null;
   ea_match_type: string | null;
   ea_data: unknown;
@@ -121,6 +123,8 @@ async function TeamView({ params }: Pick<PageProps<"/times/[id]">, "params">) {
         </Window>
       )}
 
+      <ArmelinReview matches={matches} />
+
       <Window title="Anotações do time">
         <TeamNotesForm teamId={team.id} notes={team.notes} />
       </Window>
@@ -183,6 +187,43 @@ async function TeamView({ params }: Pick<PageProps<"/times/[id]">, "params">) {
   );
 }
 
+// What we tried against this opponent, newest first. Written per match on the match page.
+function ArmelinReview({ matches }: { matches: MatchRow[] }) {
+  const reviewed = matches.filter((m) => m.worked || m.failed);
+  return (
+    <Window title="Armelin contra eles" status={[`${reviewed.length} partida(s) com anotação`]}>
+      {reviewed.length === 0 ? (
+        <p className="muted">Ninguém anotou ainda. Preencha &quot;O que funcionou&quot; e &quot;O que deu errado&quot; na página da partida.</p>
+      ) : (
+        <div className="sunken-panel">
+          <table className="interactive">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Placar</th>
+                <th>O que funcionou</th>
+                <th>O que deu errado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {reviewed.map((m) => (
+                <tr key={m.id}>
+                  <td>
+                    <Link href={`/partidas/${m.id}`}>{formatDate(m.played_at)}</Link>
+                  </td>
+                  <td>{formatScore(m.goals_for, m.goals_against)}</td>
+                  <td className="review-text">{m.worked || "—"}</td>
+                  <td className="review-text">{m.failed || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Window>
+  );
+}
+
 const pct = (v: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 
 async function loadTeam(id: string): Promise<TeamData | null> {
@@ -199,7 +240,7 @@ async function loadTeam(id: string): Promise<TeamData | null> {
     supabase
       .from("matches")
       .select(
-        "id, played_at, status, goals_for, goals_against, penalties_for, penalties_against, result, gk_type, tags, notes, " +
+        "id, played_at, status, goals_for, goals_against, penalties_for, penalties_against, result, gk_type, tags, notes, worked, failed, " +
           "ea_match_id, ea_match_type, ea_data",
       )
       .eq("team_id", id)
@@ -245,14 +286,14 @@ function demoData(id: string): TeamData {
   });
   const match = (i: number, date: string, gf: number, ga: number, extra: Partial<MatchRow> = {}): MatchRow => ({
     id: `m${i}`, played_at: date, status: "complete", goals_for: gf, goals_against: ga, penalties_for: null, penalties_against: null,
-    result: gf > ga ? "W" : gf < ga ? "L" : "D", gk_type: null, tags: [], notes: "", ea_match_id: null, ea_match_type: null, ea_data: null, ...extra,
+    result: gf > ga ? "W" : gf < ga ? "L" : "D", gk_type: null, tags: [], notes: "", worked: "", failed: "", ea_match_id: null, ea_match_type: null, ea_data: null, ...extra,
   });
   return {
     team: { id, name: "Time Exemplo", ea_club_id: "77", notes: "Exemplo (modo dev, sem Supabase). Atacante 10 sempre corta pro meio." },
     aliases: ["Time Exempo"],
     matches: [
-      match(1, "2026-12-09T23:10:00Z", 3, 1, { ea_match_id: "e1", ea_match_type: "1", ea_data: eaData(3, 1, true), gk_type: "human", tags: ["defense.high_press", "attack.long_shots"], notes: "Goleiro sai mal nos cruzamentos." }),
-      match(2, "2026-12-02T22:40:00Z", 1, 1, { ea_match_id: "e2", ea_match_type: "3", ea_data: eaData(1, 1, false), gk_type: "ai", penalties_for: 4, penalties_against: 3, tags: ["defense.high_press"] }),
+      match(1, "2026-12-09T23:10:00Z", 3, 1, { ea_match_id: "e1", ea_match_type: "1", ea_data: eaData(3, 1, true), gk_type: "human", tags: ["attack.lobbed_through_ball", "gk_weak.chip"], notes: "Goleiro sai mal nos cruzamentos.", worked: "Cavadinha no goleiro deles.", failed: "Bola longa: a zaga deles é alta." }),
+      match(2, "2026-12-02T22:40:00Z", 1, 1, { ea_match_id: "e2", ea_match_type: "3", ea_data: eaData(1, 1, false), gk_type: "ai", penalties_for: 4, penalties_against: 3, tags: ["attack.aerial"] }),
       match(3, "2026-11-25T23:00:00Z", 0, 2, { gk_type: "human", notes: "Jogaram com 11 humanos." }),
     ],
     events: [

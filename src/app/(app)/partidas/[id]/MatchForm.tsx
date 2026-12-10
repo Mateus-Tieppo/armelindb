@@ -15,6 +15,8 @@ export type MatchFormData = {
   gk_type: string | null;
   tags: string[];
   notes: string;
+  worked: string;
+  failed: string;
 };
 
 export function MatchForm({
@@ -174,6 +176,20 @@ export function MatchForm({
                   <label htmlFor={`tag-${t}`}>{t}</label>
                 </span>
               ))}
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Armelin</legend>
+        <div className="stack">
+          <div className="field-row-stacked">
+            <label htmlFor="worked">O que funcionou contra eles</label>
+            <textarea id="worked" name="worked" rows={3} maxLength={2000} defaultValue={match.worked} />
+          </div>
+          <div className="field-row-stacked">
+            <label htmlFor="failed">O que deu errado</label>
+            <textarea id="failed" name="failed" rows={3} maxLength={2000} defaultValue={match.failed} />
           </div>
         </div>
       </fieldset>

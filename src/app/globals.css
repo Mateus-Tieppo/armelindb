@@ -385,6 +385,11 @@ table.compact td {
   white-space: normal;
 }
 
+.review-text {
+  max-width: 320px;
+  white-space: pre-line;
+}
+
 /* ---- Overview ---- */
 .form-row {
   flex-wrap: wrap;
