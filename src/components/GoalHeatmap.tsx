@@ -1,4 +1,7 @@
+import { KeeperIcon } from "./GoalMarks";
 import {
+  GK_SIDE_LABELS,
+  gkSide,
   GOAL_H,
   GOAL_W,
   GROUND_Y,
@@ -97,6 +100,18 @@ export function GoalHeatmap({ events, penalty = false, label }: { events: GoalEv
           </path>
         );
       })}
+      {/* Where the keeper went on each penalty (drawn last, on top). */}
+      {events
+        .filter((e) => e.gk_x != null && e.gk_y != null)
+        .map((e) => {
+          const { cx, cy } = toSvg(e.gk_x!, e.gk_y!);
+          return (
+            <g key={`gk-${e.id}`} transform={`translate(${cx} ${cy}) scale(0.85)`}>
+              <title>{`Goleiro foi: ${GK_SIDE_LABELS[gkSide(e.gk_x!)]}`}</title>
+              <KeeperIcon dim />
+            </g>
+          );
+        })}
     </svg>
   );
 }
@@ -109,7 +124,11 @@ export function HeatmapLegend() {
       {RAMP.map((c) => (
         <span key={c} className="heat-legend-swatch" style={{ background: c }} />
       ))}
-      mais · ○ gol · ● defendido · ✕ pra fora
+      mais · ○ gol · ● defendido · ✕ pra fora ·
+      <svg width={14} height={14} viewBox="-11 -13 22 22" className="marker-inline" aria-hidden="true">
+        <KeeperIcon />
+      </svg>
+      onde o goleiro foi
     </span>
   );
 }

@@ -3,14 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Window } from "@/components/Window";
 import { LoadingWindow } from "@/components/LoadingWindow";
-import { GoalHeatmap, HeatmapLegend } from "@/components/GoalHeatmap";
+import { GoalHeatmaps, Stat, TeamSummary } from "@/components/Scouting";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { EA_MATCH_TYPE_LABELS } from "@/lib/ea";
 import { opponentStats } from "@/lib/eaStats";
 import { formatDate, formatScore, RESULT_LABEL } from "@/lib/format";
-import { DIVE_LABELS, type GkDive, type GoalEvent } from "@/lib/goal";
-import { GK_TYPES, tagLabel } from "@/lib/tags";
+import type { GoalEvent } from "@/lib/goal";
+import { tagLabel } from "@/lib/tags";
 import { MergeTeamForm, RenameTeamForm, TeamNotesForm } from "./TeamForms";
 
 type Team = { id: string; name: string; ea_club_id: string | null; notes: string };
@@ -55,20 +55,6 @@ async function TeamView({ params }: Pick<PageProps<"/times/[id]">, "params">) {
   if (!data) notFound();
   const { team, aliases, matches, events, others } = data;
 
-  const scored = matches.filter((m) => m.result);
-  const count = (r: string) => scored.filter((m) => m.result === r).length;
-  const sum = (f: (m: MatchRow) => number | null) => scored.reduce((s, m) => s + (f(m) ?? 0), 0);
-  const shootouts = matches.filter((m) => m.penalties_for != null);
-  const shootoutWins = shootouts.filter((m) => m.penalties_for! > m.penalties_against!).length;
-
-  const pick = (kind: string, side: string) => events.filter((e) => e.kind === kind && e.side === side);
-  const ourPens = pick("penalty", "for");
-  const theirPens = pick("penalty", "against");
-
-  const tagCounts = new Map<string, number>();
-  for (const m of matches) for (const t of m.tags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
-  const gkCounts = GK_TYPES.map((g) => ({ label: g.label, n: matches.filter((m) => m.gk_type === g.key).length })).filter((g) => g.n);
-
   const ea = team.ea_club_id
     ? opponentStats(team.ea_club_id, matches.filter((m) => m.ea_data).map((m) => m.ea_data))
     : null;
@@ -82,47 +68,11 @@ async function TeamView({ params }: Pick<PageProps<"/times/[id]">, "params">) {
           aliases.length ? `Também: ${aliases.join(", ")}` : "Sem nomes antigos",
         ]}
       >
-        <div className="stack">
-          <div className="record">
-            <Stat label="Jogos" value={scored.length} />
-            <Stat label="Vitórias" value={count("W")} />
-            <Stat label="Empates" value={count("D")} />
-            <Stat label="Derrotas" value={count("L")} />
-            <Stat label="Gols" value={`${sum((m) => m.goals_for)} : ${sum((m) => m.goals_against)}`} />
-            {shootouts.length > 0 && <Stat label="Pênaltis (disputas)" value={`${shootoutWins} de ${shootouts.length}`} />}
-          </div>
-          {gkCounts.length > 0 && (
-            <p>Goleiro deles: {gkCounts.map((g) => `${g.label} em ${g.n}`).join(", ")} partida(s).</p>
-          )}
-          {tagCounts.size > 0 && (
-            <div className="tag-counts">
-              {[...tagCounts]
-                .sort((a, b) => b[1] - a[1])
-                .map(([t, n]) => (
-                  <span key={t} className="tag-chip">
-                    {tagLabel(t)} <b>{n}</b>/{matches.length}
-                  </span>
-                ))}
-            </div>
-          )}
-        </div>
+        <TeamSummary matches={matches} showForm />
       </Window>
 
       <Window title="Onde a bola entrou" status={["Visto de trás de quem chutou. Passe o mouse para ver os números."]}>
-        <div className="stack">
-          <HeatmapLegend />
-          <div className="heatmap-grid">
-            <Heat title="Nossos gols" hint="pontos fracos do goleiro deles" events={pick("goal", "for")} />
-            <Heat title="Gols deles" hint="onde eles finalizam" events={pick("goal", "against")} />
-            <Heat title="Nossos pênaltis" hint="contra o goleiro deles" events={ourPens} penalty>
-              <PenaltySummary events={ourPens} />
-              <DiveSummary events={ourPens} />
-            </Heat>
-            <Heat title="Pênaltis deles" hint="onde os batedores chutam" events={theirPens} penalty>
-              <PenaltySummary events={theirPens} />
-            </Heat>
-          </div>
-        </div>
+        <GoalHeatmaps events={events} />
       </Window>
 
       {ea && (
@@ -233,63 +183,6 @@ async function TeamView({ params }: Pick<PageProps<"/times/[id]">, "params">) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="stat">
-      <span className="stat-value">{value}</span>
-      <span className="stat-label">{label}</span>
-    </div>
-  );
-}
-
-function Heat({
-  title,
-  hint,
-  events,
-  penalty = false,
-  children,
-}: {
-  title: string;
-  hint: string;
-  events: GoalEvent[];
-  penalty?: boolean;
-  children?: React.ReactNode;
-}) {
-  return (
-    <figure className="heatmap">
-      <figcaption>
-        <b>{title}</b> <span className="muted">({hint}) · {events.length}</span>
-      </figcaption>
-      {events.length === 0 ? (
-        <p className="muted heatmap-empty">Nada marcado ainda.</p>
-      ) : (
-        <GoalHeatmap events={events} penalty={penalty} label={`${title}: ${events.length}`} />
-      )}
-      {events.length > 0 && children}
-    </figure>
-  );
-}
-
-function PenaltySummary({ events }: { events: GoalEvent[] }) {
-  const c = (o: string) => events.filter((e) => e.outcome === o).length;
-  return (
-    <p className="muted">
-      Gol {c("goal")} · defendido {c("saved")} · pra fora {c("missed")}
-    </p>
-  );
-}
-
-function DiveSummary({ events }: { events: GoalEvent[] }) {
-  const dives = events.filter((e) => e.gk_dive);
-  if (dives.length === 0) return null;
-  const c = (d: GkDive) => dives.filter((e) => e.gk_dive === d).length;
-  return (
-    <p className="muted">
-      Goleiro deles pulou: {(["left", "center", "right"] as const).map((d) => `${DIVE_LABELS[d]} ${c(d)}`).join(" · ")}
-    </p>
-  );
-}
-
 const pct = (v: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 
 async function loadTeam(id: string): Promise<TeamData | null> {
@@ -314,7 +207,7 @@ async function loadTeam(id: string): Promise<TeamData | null> {
       .limit(500),
     supabase
       .from("goal_events")
-      .select("id, kind, side, x, y, outcome, gk_dive, matches!inner(team_id)")
+      .select("id, kind, side, x, y, outcome, gk_x, gk_y, matches!inner(team_id)")
       .eq("matches.team_id", id)
       .limit(5000),
     supabase.from("teams").select("id, name").neq("id", id).order("name").limit(2000),
@@ -333,8 +226,8 @@ async function loadTeam(id: string): Promise<TeamData | null> {
 
 // Dev-only sample so the page can be worked on without Supabase (see README, "Quick start").
 function demoData(id: string): TeamData {
-  const ev = (i: number, kind: "goal" | "penalty", side: "for" | "against", x: number, y: number, outcome: GoalEvent["outcome"] = null, gk_dive: GkDive | null = null): GoalEvent => ({
-    id: `d${i}`, kind, side, x, y, outcome, gk_dive,
+  const ev = (i: number, kind: "goal" | "penalty", side: "for" | "against", x: number, y: number, outcome: GoalEvent["outcome"] = null, gk: [number, number] | null = null): GoalEvent => ({
+    id: `d${i}`, kind, side, x, y, outcome, gk_x: gk?.[0] ?? null, gk_y: gk?.[1] ?? null,
   });
   const player = (name: string, pos: string, goals: number, rating: number) => ({
     playername: name, pos, goals: String(goals), shots: "3", passesmade: "20", passattempts: "26",
@@ -365,8 +258,8 @@ function demoData(id: string): TeamData {
     events: [
       ev(1, "goal", "for", 0.1, 0.15), ev(2, "goal", "for", 0.15, 0.3), ev(3, "goal", "for", 0.85, 0.2), ev(4, "goal", "for", 0.2, 0.1),
       ev(5, "goal", "against", 0.5, 0.8), ev(6, "goal", "against", 0.8, 0.85), ev(7, "goal", "against", 0.9, 0.7),
-      ev(8, "penalty", "for", 0.1, 0.2, "goal", "right"), ev(9, "penalty", "for", 0.85, 0.15, "saved", "right"), ev(10, "penalty", "for", 0.15, 0.7, "goal", "center"), ev(11, "penalty", "for", 1.1, 0.4, "missed", "left"),
-      ev(12, "penalty", "against", 0.9, 0.2, "goal"), ev(13, "penalty", "against", 0.85, 0.8, "goal"), ev(14, "penalty", "against", 0.5, 1.2, "missed"),
+      ev(8, "penalty", "for", 0.1, 0.2, "goal", [0.8, 0.3]), ev(9, "penalty", "for", 0.85, 0.15, "saved"), ev(10, "penalty", "for", 0.15, 0.7, "goal", [0.5, 0.2]), ev(11, "penalty", "for", 1.1, 0.4, "missed", [0.2, 0.3]),
+      ev(12, "penalty", "against", 0.9, 0.2, "goal", [0.15, 0.25]), ev(13, "penalty", "against", 0.85, 0.8, "goal"), ev(14, "penalty", "against", 0.5, 1.2, "missed", [0.75, 0.3]),
     ],
     others: [{ id: "00000000-0000-0000-0000-000000000099", name: "Outro Time" }],
   };

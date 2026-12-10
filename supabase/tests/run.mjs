@@ -280,21 +280,23 @@ await test("merging two EA matches is refused", async () => {
 });
 
 // ---- goal placement
-await test("goal events: valid goals and penalties are stored; invalid combinations are refused", async () => {
+await test("goal events: goals and penalties (with keeper position) are stored; invalid combinations are refused", async () => {
   await as(MEMBER, async (tx) => {
     const { id } = await one(tx, `select public.start_match('Placement FC') as id`);
     await tx.query(
-      `insert into public.goal_events (match_id, kind, side, x, y, outcome, gk_dive) values
-        ($1, 'goal', 'for', 0.1, 0.2, null, null),
-        ($1, 'goal', 'against', 0.9, 0.9, null, null),
-        ($1, 'penalty', 'for', 0.05, 0.1, 'goal', 'right'),
-        ($1, 'penalty', 'against', 0.5, 1.2, 'missed', null)`,
+      `insert into public.goal_events (match_id, kind, side, x, y, outcome, gk_x, gk_y) values
+        ($1, 'goal', 'for', 0.1, 0.2, null, null, null),
+        ($1, 'goal', 'against', 0.9, 0.9, null, null, null),
+        ($1, 'penalty', 'for', 0.05, 0.1, 'goal', 0.8, 0.3),
+        ($1, 'penalty', 'against', 0.5, 1.2, 'missed', 0.2, 0.4)`,
       [id],
     );
     assert.equal((await one(tx, `select count(*)::int as n from public.goal_events where match_id = $1`, [id])).n, 4);
     await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y) values ($1, 'penalty', 'for', 0.5, 0.5)`, [id], /penalty_has_outcome/);
     await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, outcome) values ($1, 'goal', 'for', 0.5, 0.5, 'saved')`, [id], /goal_has_no_penalty_fields/);
-    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, outcome, gk_dive) values ($1, 'penalty', 'against', 0.5, 0.5, 'goal', 'left')`, [id], /dive_only_their_gk/);
+    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, gk_x, gk_y) values ($1, 'goal', 'for', 0.5, 0.5, 0.2, 0.2)`, [id], /goal_has_no_penalty_fields/);
+    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, outcome, gk_x) values ($1, 'penalty', 'for', 0.5, 0.5, 'goal', 0.2)`, [id], /gk_both_or_none/);
+    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, outcome, gk_x, gk_y) values ($1, 'penalty', 'for', 0.5, 0.5, 'goal', 3, 0.2)`, [id], /gk_in_range/);
     await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y) values ($1, 'goal', 'for', 2, 0.5)`, [id], /check constraint/);
   });
 });

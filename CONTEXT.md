@@ -83,13 +83,17 @@ Every match adds more data to that opponent's record.
 
 | Event | Where | Extra fields | Heatmap shows |
 |---|---|---|---|
-| Their penalty kick | goal | result (goal/saved/missed) | where their takers shoot |
-| Our penalty kick | goal | their GK dive (left/center/right), result | their GK's dive habits, where we beat him |
+| Their penalty kick | goal | result (goal/saved/missed), where our keeper went | where their takers shoot |
+| Our penalty kick | goal | result, where their keeper went | their GK's habits, where we beat him |
 | Open-play goal **we scored** | goal | — | their GK's weak spots |
 | Open-play goal **we conceded** | goal | — | where they finish |
 
-- Stored in `goal_events` (`kind` goal/penalty, `side` for/against, `x`, `y`, `outcome`, `gk_dive`). Each click is
-  saved immediately on the match page; a penalty clicked outside the frame is recorded as missed.
+- Stored in `goal_events` (`kind` goal/penalty, `side` for/against, `x`, `y`, `outcome`, `gk_x`, `gk_y`). Each click
+  is saved immediately on the match page; a penalty clicked outside the frame is recorded as missed.
+- The match page has one tab per event type, each with its own goal. Penalty entry (2026-12-11, replaces the
+  left/center/right "dive" radios): tick "Goleiro defendeu" and click the shot (keeper = ball), or click the shot and
+  then where the keeper went (drawn as a keeper icon; "Não sei" skips it). The heatmaps draw the keeper icons and
+  count which third the keeper went to and how often it was the side of the shot.
 
 - Where they attack and defend (pitch zones) is **not** entered by hand. It's only planned through AI replay analysis.
 
@@ -97,11 +101,13 @@ Every match adds more data to that opponent's record.
 
 - **Busca / Times**: search opponents by name; list of all opponents.
 - **Time (team page)**, `/times/[id]` (built 2026-12-11): record, shootouts, GK type count, tag counts, 4 goal
-  heatmaps (our goals, their goals, our penalties with their keeper's dives, their penalties), EA stats (humans per
+  heatmaps (our goals, their goals, our penalties and their penalties, with where the keeper went), EA stats (humans per
   game, human GK, shots, pass and tackle accuracy, reds, quits, GK save types, their most frequent players),
   general team notes (`teams.notes`), all matches with tags/notes. Actions: rename, merge (`merge_teams()`;
   refused for two different EA clubs). The teams list search also matches old names.
-- **Registrar partida**: quick form; full details optional / collapsible.
+- **Registrar partida / match page**, `/partidas/[id]`: opened mid-match. Top: "O que já sabemos do <time>" (the
+  team page summary, team notes and the 4 heatmaps from earlier matches, this one excluded). Then the form, with
+  +1/− score buttons that save at once, and the goal/penalty tabs.
 - **Geral (overview)**, `/geral` (built 2026-12-11): overall record, points percentage, goal difference, last 10
   results, matches still without EA data, most-played opponents, "Pedras no sapato" (worst wins-minus-losses,
   2+ games) and "Fregueses" (best). Reads only `team_records` and `matches`.

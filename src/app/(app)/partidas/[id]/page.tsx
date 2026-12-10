@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Window } from "@/components/Window";
 import { LoadingWindow } from "@/components/LoadingWindow";
+import { GoalHeatmaps, TeamSummary, type ScoutMatch } from "@/components/Scouting";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { EA_MATCH_TYPE_LABELS } from "@/lib/ea";
@@ -19,10 +20,13 @@ type MatchRow = Omit<MatchFormData, "opponent" | "linkedToEa"> & {
   ea_match_id: string | null;
   ea_match_type: string | null;
   team_id: string;
-  teams: { name: string } | null;
+  teams: { name: string; notes: string } | null;
 };
+// Everything we knew about the opponent before this match.
+type History = { matches: ScoutMatch[]; events: GoalEvent[] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EVENT_COLUMNS = "id, kind, side, x, y, outcome, gk_x, gk_y";
 
 // params is read inside the boundary so client navigations can reuse the prefetched shell.
 export default function MatchPage({ params }: PageProps<"/partidas/[id]">) {
@@ -37,27 +41,31 @@ async function MatchView({ params }: Pick<PageProps<"/partidas/[id]">, "params">
   const { id } = await params;
   const data = await loadMatch(id);
   if (!data) notFound();
-  const { match, teamNames, candidates, events, demo } = data;
+  const { match, teamNames, candidates, events, history, demo } = data;
   const linked = match.ea_match_id != null;
+  const teamName = match.teams?.name ?? "?";
 
   const status = [
     linked ? `EA: ${EA_MATCH_TYPE_LABELS[match.ea_match_type ?? ""] ?? "vinculada"}` : match.status === "draft" ? "Rascunho" : "Sem dados do EA",
     `Início: ${formatDateTime(match.started_at ?? match.played_at)}`,
     <Link key="team" href={`/times/${match.team_id}`}>
-      Página do {match.teams?.name ?? "time"}
+      Página do {teamName}
     </Link>,
   ];
 
   return (
     <>
-      <Window title={`Armelin ${formatScore(match.goals_for, match.goals_against)} ${match.teams?.name ?? "?"}`} status={status}>
+      <OpponentHistory teamId={match.team_id} teamName={teamName} notes={match.teams?.notes ?? ""} history={history} />
+
+      <Window title={`Armelin ${formatScore(match.goals_for, match.goals_against)} ${teamName}`} status={status}>
         <MatchForm
           match={{ ...match, opponent: match.teams?.name ?? "", linkedToEa: linked }}
           teamNames={teamNames}
+          demo={demo}
         />
       </Window>
 
-      <Window title="Gols e pênaltis">
+      <Window title="Gols e pênaltis desta partida">
         <GoalPlacement
           matchId={match.id}
           initial={events}
@@ -85,6 +93,37 @@ async function MatchView({ params }: Pick<PageProps<"/partidas/[id]">, "params">
   );
 }
 
+// Top of the page, so it can be read mid-match: record, last results, tags, team notes and the heatmaps from
+// every earlier match against this opponent.
+function OpponentHistory({ teamId, teamName, notes, history }: { teamId: string; teamName: string; notes: string; history: History }) {
+  const first = history.matches.length === 0;
+  return (
+    <Window
+      title={`O que já sabemos do ${teamName}`}
+      status={[
+        first ? "Primeiro jogo registrado contra eles" : `${history.matches.length} partida(s) anteriores`,
+        <Link key="team" href={`/times/${teamId}`}>
+          Ver tudo na página do time
+        </Link>,
+      ]}
+    >
+      <div className="stack">
+        {first ? (
+          <p className="muted">Nenhuma partida anterior contra esse time. O que for marcado hoje aparece aqui na próxima.</p>
+        ) : (
+          <TeamSummary matches={history.matches} showForm />
+        )}
+        {notes && (
+          <div className="team-notes">
+            <b>Anotações do time:</b> {notes}
+          </div>
+        )}
+        {history.events.length > 0 && <GoalHeatmaps events={history.events} compact />}
+      </div>
+    </Window>
+  );
+}
+
 async function loadMatch(id: string) {
   if (!getSupabaseEnv()) return process.env.NODE_ENV === "development" ? demoData(id) : null;
   if (!UUID.test(id)) return null;
@@ -94,7 +133,7 @@ async function loadMatch(id: string) {
     .from("matches")
     .select(
       "id, team_id, status, started_at, played_at, goals_for, goals_against, penalties_for, penalties_against, " +
-        "gk_type, tags, notes, ea_match_id, ea_match_type, teams(name)",
+        "gk_type, tags, notes, ea_match_id, ea_match_type, teams(name, notes)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -102,15 +141,24 @@ async function loadMatch(id: string) {
   if (!match) return null;
   const m = match as unknown as MatchRow;
 
-  const [{ data: teams }, { data: events, error: eventsError }] = await Promise.all([
+  const [teams, events, pastMatches, pastEvents] = await Promise.all([
     supabase.from("teams").select("name").order("name").limit(2000),
+    supabase.from("goal_events").select(EVENT_COLUMNS).eq("match_id", id).order("created_at"),
+    supabase
+      .from("matches")
+      .select("id, played_at, goals_for, goals_against, penalties_for, penalties_against, result, gk_type, tags")
+      .eq("team_id", m.team_id)
+      .neq("id", id)
+      .order("played_at", { ascending: false })
+      .limit(500),
     supabase
       .from("goal_events")
-      .select("id, kind, side, x, y, outcome, gk_dive")
-      .eq("match_id", id)
-      .order("created_at"),
+      .select(`${EVENT_COLUMNS}, matches!inner(team_id)`)
+      .eq("matches.team_id", m.team_id)
+      .neq("match_id", id)
+      .limit(5000),
   ]);
-  if (eventsError) throw new Error(eventsError.message);
+  for (const r of [events, pastMatches, pastEvents]) if (r.error) throw new Error(r.error.message);
 
   let candidates: EaCandidate[] = [];
   if (!m.ea_match_id) {
@@ -136,9 +184,14 @@ async function loadMatch(id: string) {
 
   return {
     match: m,
-    teamNames: (teams ?? []).map((t) => t.name as string),
+    teamNames: (teams.data ?? []).map((t) => t.name as string),
     candidates,
-    events: (events ?? []) as GoalEvent[],
+    events: (events.data ?? []) as unknown as GoalEvent[],
+    // The embedded matches(team_id) is only there for the filter; the extra field is harmless.
+    history: {
+      matches: (pastMatches.data ?? []) as ScoutMatch[],
+      events: (pastEvents.data ?? []) as unknown as GoalEvent[],
+    },
     demo: false,
   };
 }
@@ -151,8 +204,8 @@ function demoData(id: string) {
     status: "draft",
     started_at: "2026-12-10T22:00:00Z",
     played_at: "2026-12-10T22:00:00Z",
-    goals_for: null,
-    goals_against: null,
+    goals_for: 1,
+    goals_against: 0,
     penalties_for: null,
     penalties_against: null,
     gk_type: "human",
@@ -160,12 +213,28 @@ function demoData(id: string) {
     notes: "Exemplo (modo dev, sem Supabase).",
     ea_match_id: null,
     ea_match_type: null,
-    teams: { name: "Time Exemplo" },
+    teams: { name: "Time Exemplo", notes: "Atacante 10 sempre corta pro meio. Goleiro sai mal nos cruzamentos." },
   };
-  const events: GoalEvent[] = [
-    { id: "demo-1", kind: "goal", side: "for", x: 0.12, y: 0.2, outcome: null, gk_dive: null },
-    { id: "demo-2", kind: "goal", side: "against", x: 0.85, y: 0.8, outcome: null, gk_dive: null },
-    { id: "demo-3", kind: "penalty", side: "for", x: 0.9, y: 0.15, outcome: "goal", gk_dive: "left" },
-  ];
-  return { match, teamNames: ["Time Exemplo"], candidates: [] as EaCandidate[], events, demo: true };
+  const ev = (i: string, kind: "goal" | "penalty", side: "for" | "against", x: number, y: number, outcome: GoalEvent["outcome"] = null, gk: [number, number] | null = null): GoalEvent => ({
+    id: i, kind, side, x, y, outcome, gk_x: gk?.[0] ?? null, gk_y: gk?.[1] ?? null,
+  });
+  const events = [ev("demo-1", "goal", "for", 0.12, 0.2), ev("demo-3", "penalty", "for", 0.9, 0.15, "goal", [0.2, 0.3])];
+  const past = (i: number, date: string, gf: number, ga: number, tags: string[] = []): ScoutMatch => ({
+    id: `p${i}`, played_at: date, goals_for: gf, goals_against: ga, penalties_for: null, penalties_against: null,
+    result: gf > ga ? "W" : gf < ga ? "L" : "D", gk_type: "human", tags,
+  });
+  const history: History = {
+    matches: [
+      past(1, "2026-12-09T23:10:00Z", 3, 1, ["defense.high_press", "attack.long_shots"]),
+      past(2, "2026-12-02T22:40:00Z", 1, 1, ["defense.high_press"]),
+      past(3, "2026-11-25T23:00:00Z", 0, 2),
+    ],
+    events: [
+      ev("h1", "goal", "for", 0.1, 0.15), ev("h2", "goal", "for", 0.15, 0.3), ev("h3", "goal", "for", 0.2, 0.1), ev("h4", "goal", "for", 0.85, 0.2),
+      ev("h5", "goal", "against", 0.5, 0.8), ev("h6", "goal", "against", 0.8, 0.85), ev("h7", "goal", "against", 0.9, 0.7),
+      ev("h8", "penalty", "for", 0.1, 0.2, "goal", [0.8, 0.3]), ev("h9", "penalty", "for", 0.85, 0.15, "saved"), ev("h10", "penalty", "for", 0.15, 0.7, "goal", [0.75, 0.25]),
+      ev("h11", "penalty", "against", 0.9, 0.2, "goal", [0.15, 0.25]), ev("h12", "penalty", "against", 0.5, 1.2, "missed", [0.75, 0.3]),
+    ],
+  };
+  return { match, teamNames: ["Time Exemplo"], candidates: [] as EaCandidate[], events, history, demo: true };
 }

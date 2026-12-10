@@ -5,7 +5,6 @@
 export type GoalKind = "goal" | "penalty";
 export type GoalSide = "for" | "against";
 export type PenaltyOutcome = "goal" | "saved" | "missed";
-export type GkDive = "left" | "center" | "right";
 
 export type GoalEvent = {
   id: string;
@@ -14,7 +13,9 @@ export type GoalEvent = {
   x: number;
   y: number;
   outcome: PenaltyOutcome | null;
-  gk_dive: GkDive | null;
+  // Penalties only: where the goalkeeper went, same coordinates as the shot. Null when unknown or saved.
+  gk_x: number | null;
+  gk_y: number | null;
 };
 
 export const X_MIN = -0.2;
@@ -58,4 +59,8 @@ export const EVENT_TYPES = [
 ] as const satisfies readonly { key: string; kind: GoalKind; side: GoalSide; label: string }[];
 
 export const OUTCOME_LABELS: Record<PenaltyOutcome, string> = { goal: "gol", saved: "defendido", missed: "pra fora" };
-export const DIVE_LABELS: Record<GkDive, string> = { left: "esquerda", center: "ficou no meio", right: "direita" };
+
+// Which third the keeper went to, from the shooter's view.
+export type GkSide = "left" | "center" | "right";
+export const GK_SIDE_LABELS: Record<GkSide, string> = { left: "esquerda", center: "meio", right: "direita" };
+export const gkSide = (x: number): GkSide => (x < 1 / 3 ? "left" : x > 2 / 3 ? "right" : "center");
