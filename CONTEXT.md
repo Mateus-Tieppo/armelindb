@@ -132,9 +132,16 @@ Proposed flow, with no server of our own:
 ### Match-facts screenshot
 Optional image attachment of the post-match stats screen; later, AI could read the numbers.
 
-### EA Pro Clubs endpoints: rejected (2026-12-10)
-`proclubs.ea.com/api/fc/...` is unofficial and undocumented. EA's Akamai CDN answers plain server
-requests with **403 Access Denied**, and EA forum threads report intermittent 403s, timeouts and
-outages on these endpoints during FC 26. Using them from our server would mean imitating a browser
-to get past EA's bot protection. We won't do that, so there is no auto-import. Revisit only if EA
-publishes an official API.
+## EA match import (built, 2026-12-10)
+
+EA's unofficial Pro Clubs endpoints return JSON to a normal browser, but block server requests (403).
+So a member opens the EA link for our club, presses Ctrl+A and Ctrl+C, and pastes into **Importar do EA**
+(`/importar`). The database function `import_ea_matches()` then:
+
+- skips matches already imported (by EA `matchId`) and matches that don't involve our club;
+- finds the opponent by **EA club ID** first (follows in-game renames, and the old name becomes an alias), then by
+  name/alias, and otherwise creates the team;
+- stores score, date and type, plus the **whole raw EA match** in `matches.ea_data`.
+
+What the data contains and what it lacks: [EA_DATA.md](EA_DATA.md). It only returns the last 5 matches
+per type, so import after every session. Our club ID is the env var `NEXT_PUBLIC_EA_CLUB_ID`.

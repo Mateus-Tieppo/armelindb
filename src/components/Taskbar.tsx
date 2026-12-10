@@ -6,6 +6,7 @@ import { Clock } from "./Clock";
 
 const ITEMS = [
   { href: "/", label: "Times" },
+  { href: "/importar", label: "Importar do EA" },
   { href: "/partidas/nova", label: "Registrar partida" },
   { href: "/geral", label: "Geral" },
 ];

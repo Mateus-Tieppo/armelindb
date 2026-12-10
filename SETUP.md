@@ -44,6 +44,13 @@ Anyone can log in with Discord, but only Discord IDs in `public.members` can see
    ```
    After that, any member can add the others (a members page is planned).
 
+## 3b. EA club ID (for "Importar do EA")
+
+1. In your browser, open
+   `https://proclubs.ea.com/api/fc/allTimeLeaderboard/search?platform=common-gen5&clubName=Armelin`
+   and copy the `"clubId"` next to the club name.
+2. Set `NEXT_PUBLIC_EA_CLUB_ID=<that number>` in `.env.local` and in Vercel's environment variables.
+
 ## 4. Keep-alive (stops the free project from pausing)
 
 Free Supabase projects pause after ~7 days without activity. `.github/workflows/keepalive.yml` runs once a day
@@ -60,5 +67,5 @@ Cost: about 1 Actions minute a day. Until the secrets exist, the daily run fails
 ## 5. Deploy (Vercel)
 
 1. vercel.com → **Add New → Project** → import `GabrielHoppe/armelindb` (Next.js is detected automatically).
-2. Environment variables: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+2. Environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_EA_CLUB_ID`.
 3. Deploy, then add the Vercel URL to Supabase's Site URL and Redirect URLs (step 2.4).
