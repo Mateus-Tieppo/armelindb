@@ -176,4 +176,195 @@ await test("EA import: attaches to a team typed in by hand with the same name", 
   });
 });
 
+// ---- drafts and merging with EA data
+const T0 = 1796800000; // an EA kickoff (unix seconds)
+const importEa = async (tx, matches) =>
+  (await one(tx, `select public.import_ea_matches($1::jsonb, $2) as r`, [JSON.stringify(matches), OUR])).r;
+async function draft(tx, teamName, startedAtUnix, extra = {}) {
+  const { id } = await one(tx, `select public.start_match($1) as id`, [teamName]);
+  await tx.query(
+    `update public.matches set started_at = to_timestamp($2::bigint), notes = $3::text, tags = $4::text[], goals_for = $5::smallint, goals_against = $6::smallint,
+       status = case when $5::smallint is null then 'draft' else 'complete' end
+     where id = $1`,
+    [id, startedAtUnix, extra.notes ?? "", extra.tags ?? [], extra.gf ?? null, extra.ga ?? null],
+  );
+  return id;
+}
+
+await test("start_match creates a draft without score that doesn't count in the record", async () => {
+  await as(MEMBER, async (tx) => {
+    const { id } = await one(tx, `select public.start_match('Draft Only FC') as id`);
+    const m = await one(tx, `select status, goals_for, result, started_at from public.matches where id = $1`, [id]);
+    assert.deepEqual([m.status, m.goals_for, m.result], ["draft", null, null]);
+    assert.ok(m.started_at);
+    const rec = await one(tx, `select games from public.team_records where name = 'Draft Only FC'`);
+    assert.equal(rec.games, 0);
+  });
+});
+
+await test("EA import fills in the draft of the same opponent (notes kept, EA score, EA club ID attached)", async () => {
+  await as(MEMBER, async (tx) => {
+    const id = await draft(tx, "Bodao EC", T0 + 5 * 60, { notes: "GK fraco no canto baixo", tags: ["gk_weak.low_corners"] });
+    const r = await importEa(tx, [eaMatch({ id: "d1", opp: "900", oppName: "Bodao EC", gf: 0, ga: 3, ts: T0 })]);
+    assert.deepEqual([r.merged, r.imported], [1, 0]);
+    assert.equal(r.items[0].row_id, id);
+    const m = await one(tx, `select status, goals_for, goals_against, notes, tags, ea_match_id from public.matches where id = $1`, [id]);
+    assert.deepEqual([m.status, m.goals_for, m.goals_against, m.notes, m.tags, m.ea_match_id],
+      ["complete", 0, 3, "GK fraco no canto baixo", ["gk_weak.low_corners"], "d1"]);
+    assert.equal((await one(tx, `select ea_club_id from public.teams where name = 'Bodao EC'`)).ea_club_id, "900");
+  });
+});
+
+await test("same opponent twice in a row: drafts and EA matches are paired in time order", async () => {
+  await as(MEMBER, async (tx) => {
+    const first = await draft(tx, "Twice FC", T0 + 2 * 60, { notes: "primeiro" });
+    const second = await draft(tx, "Twice FC", T0 + 22 * 60, { notes: "segundo" });
+    // Pasted newest-first, like EA returns them.
+    await importEa(tx, [
+      eaMatch({ id: "w2", opp: "901", oppName: "Twice FC", gf: 0, ga: 3, ts: T0 + 20 * 60 }),
+      eaMatch({ id: "w1", opp: "901", oppName: "Twice FC", gf: 0, ga: 1, ts: T0 }),
+    ]);
+    const a = await one(tx, `select ea_match_id, goals_against from public.matches where id = $1`, [first]);
+    const b = await one(tx, `select ea_match_id, goals_against from public.matches where id = $1`, [second]);
+    assert.deepEqual([a.ea_match_id, a.goals_against, b.ea_match_id, b.goals_against], ["w1", 1, "w2", 3]);
+  });
+});
+
+await test("draft outside the time window is not merged", async () => {
+  await as(MEMBER, async (tx) => {
+    const id = await draft(tx, "Late FC", T0 + 60 * 60);
+    const r = await importEa(tx, [eaMatch({ id: "l1", opp: "902", oppName: "Late FC", gf: 1, ga: 0, ts: T0 })]);
+    assert.deepEqual([r.merged, r.imported], [0, 1]);
+    assert.equal((await one(tx, `select ea_match_id from public.matches where id = $1`, [id])).ea_match_id, null);
+  });
+});
+
+await test("typed score that differs from EA: EA wins and the old score is reported", async () => {
+  await as(MEMBER, async (tx) => {
+    const id = await draft(tx, "Score FC", T0 + 3 * 60, { gf: 2, ga: 2 });
+    const r = await importEa(tx, [eaMatch({ id: "s1", opp: "903", oppName: "Score FC", gf: 2, ga: 1, ts: T0 })]);
+    assert.equal(r.items[0].previous_score, "2 x 2");
+    const m = await one(tx, `select goals_for, goals_against, result from public.matches where id = $1`, [id]);
+    assert.deepEqual([m.goals_for, m.goals_against, m.result], [2, 1, "W"]);
+  });
+});
+
+await test("draft with a different name: suggested, then merged; typo team becomes an alias", async () => {
+  await as(MEMBER, async (tx) => {
+    const draftId = await draft(tx, "Bodao", T0 + 4 * 60, { notes: "pressão alta", tags: ["defense.high_press"] });
+    const r = await importEa(tx, [eaMatch({ id: "x1", opp: "904", oppName: "Bodao Esporte Clube", gf: 1, ga: 1, ts: T0 })]);
+    assert.equal(r.imported, 1);
+    assert.equal(r.items[0].suggest_merge.match_id, draftId);
+    assert.equal(r.items[0].suggest_merge.opponent, "Bodao");
+
+    const kept = (await one(tx, `select public.merge_matches($1, $2) as id`, [draftId, r.items[0].row_id])).id;
+    assert.equal(kept, r.items[0].row_id); // the EA row is kept
+    const m = await one(tx, `select notes, tags, goals_for, ea_match_id from public.matches where id = $1`, [kept]);
+    assert.deepEqual([m.notes, m.tags, m.goals_for, m.ea_match_id], ["pressão alta", ["defense.high_press"], 1, "x1"]);
+    assert.equal((await one(tx, `select count(*)::int as n from public.matches where id = $1`, [draftId])).n, 0);
+    assert.equal((await one(tx, `select count(*)::int as n from public.teams where name = 'Bodao'`)).n, 0);
+    const viaTypo = await one(tx, `select * from public.find_or_create_team('bodão')`);
+    assert.equal(viaTypo.created, false);
+    assert.equal((await one(tx, `select name from public.teams where id = $1`, [viaTypo.team_id])).name, "Bodao Esporte Clube");
+  });
+});
+
+await test("merging two EA matches is refused", async () => {
+  await as(MEMBER, async (tx) => {
+    const r = await importEa(tx, [
+      eaMatch({ id: "e1", opp: "905", oppName: "Ea One", gf: 1, ga: 0, ts: T0 }),
+      eaMatch({ id: "e2", opp: "906", oppName: "Ea Two", gf: 1, ga: 0, ts: T0 + 3600 }),
+    ]);
+    await rejects(tx, `select public.merge_matches($1, $2)`, [r.items[0].row_id, r.items[1].row_id], /vieram do EA/);
+  });
+});
+
+// ---- goal placement
+await test("goal events: valid goals and penalties are stored; invalid combinations are refused", async () => {
+  await as(MEMBER, async (tx) => {
+    const { id } = await one(tx, `select public.start_match('Placement FC') as id`);
+    await tx.query(
+      `insert into public.goal_events (match_id, kind, side, x, y, outcome, gk_dive) values
+        ($1, 'goal', 'for', 0.1, 0.2, null, null),
+        ($1, 'goal', 'against', 0.9, 0.9, null, null),
+        ($1, 'penalty', 'for', 0.05, 0.1, 'goal', 'right'),
+        ($1, 'penalty', 'against', 0.5, 1.2, 'missed', null)`,
+      [id],
+    );
+    assert.equal((await one(tx, `select count(*)::int as n from public.goal_events where match_id = $1`, [id])).n, 4);
+    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y) values ($1, 'penalty', 'for', 0.5, 0.5)`, [id], /penalty_has_outcome/);
+    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, outcome) values ($1, 'goal', 'for', 0.5, 0.5, 'saved')`, [id], /goal_has_no_penalty_fields/);
+    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, outcome, gk_dive) values ($1, 'penalty', 'against', 0.5, 0.5, 'goal', 'left')`, [id], /dive_only_their_gk/);
+    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y) values ($1, 'goal', 'for', 2, 0.5)`, [id], /check constraint/);
+  });
+});
+
+await test("goal events: non-member cannot read or add", async () => {
+  await as(STRANGER, async (tx) => {
+    assert.equal((await tx.query(`select * from public.goal_events`)).rows.length, 0);
+  });
+});
+
+await test("merge moves goal events from the draft to the EA match", async () => {
+  await as(MEMBER, async (tx) => {
+    const draftId = await draft(tx, "Merge Events FC", T0 + 3 * 60);
+    await tx.query(`insert into public.goal_events (match_id, kind, side, x, y) values ($1, 'goal', 'for', 0.2, 0.3)`, [draftId]);
+    const r = await importEa(tx, [eaMatch({ id: "g1", opp: "910", oppName: "Merge Events FC", gf: 1, ga: 0, ts: T0 })]);
+    assert.equal(r.merged, 1); // same team: the draft itself receives EA data, events stay
+    assert.equal((await one(tx, `select count(*)::int as n from public.goal_events where match_id = $1`, [draftId])).n, 1);
+
+    const typo = await draft(tx, "Merge Evnts", T0 + 7200 + 60);
+    await tx.query(`insert into public.goal_events (match_id, kind, side, x, y) values ($1, 'goal', 'against', 0.7, 0.1)`, [typo]);
+    const r2 = await importEa(tx, [eaMatch({ id: "g2", opp: "910", oppName: "Merge Events FC", gf: 0, ga: 1, ts: T0 + 7200 })]);
+    const kept = (await one(tx, `select public.merge_matches($1, $2) as id`, [r2.items[0].row_id, typo])).id;
+    assert.equal((await one(tx, `select count(*)::int as n from public.goal_events where match_id = $1`, [kept])).n, 1);
+  });
+});
+
+// ---- opponent page
+const teamId = async (tx, name) => (await one(tx, `select team_id from public.find_or_create_team($1)`, [name])).team_id;
+
+await test("merge_teams moves matches, aliases and notes; the old name finds the kept team", async () => {
+  await as(MEMBER, async (tx) => {
+    const keep = await teamId(tx, "Real Team FC");
+    const gone = await teamId(tx, "Reall Team");
+    await tx.query(`update public.teams set notes = 'pressiona' where id = $1`, [keep]);
+    await tx.query(`update public.teams set notes = 'goleiro ruim', name = 'Reall Team 2' where id = $1`, [gone]); // 'reall team' becomes an alias
+    await draft(tx, "Reall Team 2", T0 + 99000);
+    await draft(tx, "Real Team FC", T0 + 99900);
+
+    assert.equal((await one(tx, `select public.merge_teams($1, $2) as id`, [keep, gone])).id, keep);
+    assert.equal((await one(tx, `select count(*)::int as n from public.matches where team_id = $1`, [keep])).n, 2);
+    assert.equal((await one(tx, `select count(*)::int as n from public.teams where id = $1`, [gone])).n, 0);
+    assert.equal((await one(tx, `select notes from public.teams where id = $1`, [keep])).notes, "pressiona\n\ngoleiro ruim");
+    assert.equal(await teamId(tx, "reall team 2"), keep);
+    assert.equal(await teamId(tx, "Reall Team"), keep);
+  });
+});
+
+await test("merge_teams carries the EA club ID over; refuses two different EA clubs", async () => {
+  await as(MEMBER, async (tx) => {
+    await importEa(tx, [eaMatch({ id: "mt1", opp: "920", oppName: "Club A", gf: 1, ga: 0, ts: T0 + 200000 })]);
+    await importEa(tx, [eaMatch({ id: "mt2", opp: "921", oppName: "Club B", gf: 1, ga: 0, ts: T0 + 210000 })]);
+    const a = await teamId(tx, "Club A");
+    const b = await teamId(tx, "Club B");
+    await rejects(tx, `select public.merge_teams($1, $2)`, [a, b], /clubes diferentes/);
+
+    const typed = await teamId(tx, "Club A typed");
+    assert.equal((await one(tx, `select public.merge_teams($1, $2) as id`, [typed, a])).id, typed);
+    assert.equal((await one(tx, `select ea_club_id from public.teams where id = $1`, [typed])).ea_club_id, "920");
+    // the next import of club 920 lands on the kept team
+    await importEa(tx, [eaMatch({ id: "mt3", opp: "920", oppName: "Club A", gf: 2, ga: 2, ts: T0 + 220000 })]);
+    assert.equal((await one(tx, `select count(*)::int as n from public.matches where team_id = $1`, [typed])).n, 2);
+  });
+});
+
+await test("renaming to another team's name is refused", async () => {
+  await as(MEMBER, async (tx) => {
+    await teamId(tx, "Taken Name");
+    const t = await teamId(tx, "Other Name");
+    await rejects(tx, `update public.teams set name = 'taken  name' where id = $1`, [t], /unique|Já existe/);
+  });
+});
+
 console.log(`${passed} passed${process.exitCode ? ", some FAILED" : ""}`);

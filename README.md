@@ -4,8 +4,9 @@ Private opponent-scouting database for **Armelin FC** (EA FC 27 Pro Clubs). When
 played before, the site shows our record against them and what we learned about how they play. Every
 match adds more data.
 
-> **Status:** early development. Login, the members allowlist, the EA match import and the opponents list
-> are built and tested locally. The Supabase project isn't created yet and nothing is deployed.
+> **Status:** early development. Login, the members allowlist, the EA match import, the opponents list, the
+> manual match form (drafts merged with EA data, goal placement) and the opponent page (heatmaps, EA stats,
+> rename/merge) are built and tested locally. The Supabase project isn't created yet and nothing is deployed.
 
 ## Docs
 
@@ -69,12 +70,19 @@ src/
       layout.tsx           member gate (behind <Suspense>) + taskbar
       page.tsx             Times: opponents with W/D/L, search
       importar/            paste-import of EA matches (server action → import_ea_matches())
-      partidas/nova/       manual match form (placeholder)
+      partidas/nova/       start a match (draft) + list of matches without EA data
+      partidas/[id]/       match editor: score, shootout, GK type, tags, notes, goal placement; link to EA; delete
+      partidas/actions.ts  server actions: start, save, delete, merge, goal events
+      times/[id]/          opponent page: record, heatmaps, EA stats, notes, matches, rename/merge
       geral/               overview (placeholder)
-  components/              Window (XP window), Taskbar, Clock, SetupNotice
+  components/              Window (XP window), Taskbar, Clock, SetupNotice, LoadingWindow, GoalHeatmap
   lib/
     auth.ts                getSession(): anonymous / not_member / member
     ea.ts                  EA endpoint URLs and constants
+    tags.ts                GK type and the short tag list
+    goal.ts                goal-frame coordinates shared by placement and heatmaps
+    eaStats.ts             opponent stats computed from the stored raw EA matches
+    format.ts              pt-BR date/score formatting
     supabase/              browser + server clients, env
   styles/xp/               vendored XP.css + fonts
 supabase/
@@ -107,9 +115,9 @@ supabase/
 
 Next up (details in [CONTEXT.md](CONTEXT.md)):
 
-1. **Manual match form** with draft matches during the game, merged with EA data afterwards
-2. **Opponent page**: full record, all matches, notes, tags, stats from EA data
-3. **Goal/pitch placement + heatmaps** (penalties, goals scored and conceded)
+1. ~~Manual match form with drafts merged with EA data~~ (done)
+2. ~~Goal placement on the match page~~ (done: goals and penalties, both sides)
+3. ~~Opponent page: record, matches, notes, tags, EA stats, goal/penalty heatmaps, rename/merge~~ (done)
 4. **Members page**: add/remove players, change password
 5. **Overview (Geral)**: our overall record and most-played opponents
 6. Phase 2: **AI replay analysis** (GitHub Actions worker, video deleted after analysis)

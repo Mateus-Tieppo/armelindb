@@ -100,6 +100,199 @@ textarea {
   font-size: 11px;
 }
 
+/* ---- Match form ---- */
+input.score {
+  width: 48px;
+  text-align: center;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.tag-list .field-row {
+  margin: 0;
+}
+
+.match-form fieldset {
+  margin: 0;
+}
+
+/* ---- Goal placement ---- */
+.goal-svg {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  cursor: crosshair;
+  border: 1px solid #7f9db9;
+  user-select: none;
+}
+
+.goal-sky { fill: #dfeaf7; }
+.goal-grass { fill: #6aa84f; }
+.goal-net { fill: #f4f7fb; }
+.goal-grid { stroke: #b9c7d8; stroke-dasharray: 3 3; stroke-width: 1; }
+.goal-frame { fill: none; stroke: #ffffff; stroke-width: 5; stroke-linejoin: miter; filter: drop-shadow(0 0 1px #555); }
+
+.marker { stroke: #1b1b1b; stroke-width: 1.5; }
+.marker-for { fill: #2e9e2e; }
+.marker-against { fill: #d03030; }
+.marker-hollow { fill: #ffffff; }
+.marker-cross { fill: none; stroke-width: 3; }
+.marker-cross.marker-for { stroke: #2e9e2e; }
+.marker-cross.marker-against { stroke: #d03030; }
+.marker-inline { vertical-align: middle; margin-right: 3px; }
+
+.goal-types,
+.goal-options {
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.goal-options {
+  min-height: 21px;
+}
+
+.goal-list {
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+}
+
+.link-button {
+  min-width: 0;
+  min-height: 0;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: #0033cc;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---- Team page ---- */
+.record {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 84px;
+  padding: 4px 8px;
+  background: #fff;
+  border: 1px solid #7f9db9;
+}
+
+.stat-value {
+  font-size: 16px;
+  font-weight: bold;
+  color: #1b1b1b;
+}
+
+.stat-label {
+  color: #555;
+}
+
+.tag-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.tag-chip {
+  padding: 1px 6px;
+  background: #fff;
+  border: 1px solid #b9c7d8;
+  border-radius: 2px;
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  max-width: 900px;
+}
+
+@media (max-width: 640px) {
+  .heatmap-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.heatmap {
+  margin: 0;
+}
+
+.heatmap figcaption {
+  margin-bottom: 4px;
+}
+
+.heatmap p {
+  margin: 4px 0 0;
+}
+
+.heatmap-empty {
+  padding: 24px 0;
+  text-align: center;
+}
+
+.heatmap-svg {
+  display: block;
+  width: 100%;
+  border: 1px solid #7f9db9;
+}
+
+.heat-count {
+  font: bold 13px Tahoma, sans-serif;
+  fill: #1b1b1b;
+  pointer-events: none;
+}
+
+.heat-count-dark { fill: #ffffff; }
+.heat-dot { fill: #ffffff; stroke: #1b1b1b; stroke-width: 1.5; }
+.heat-dot-saved { fill: #1b1b1b; stroke: #ffffff; }
+.heat-miss { stroke: #777; stroke-width: 2.5; fill: none; }
+
+.heat-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.heat-legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+}
+
+.heat-legend-swatch:first-of-type { margin-left: 4px; }
+.heat-legend-swatch:last-of-type { margin-right: 4px; }
+
+.compact-panel {
+  align-self: flex-start;
+}
+
+.sunken-panel table.compact {
+  width: auto;
+}
+
+table.compact th,
+table.compact td {
+  padding-right: 16px;
+  text-align: left;
+}
+
+.match-notes {
+  max-width: 420px;
+  white-space: normal;
+}
+
 /* ---- Taskbar ---- */
 .taskbar {
   position: fixed;

@@ -13,13 +13,13 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   if (!getSupabaseEnv()) {
     // In development, still render the pages so the layout can be worked on before Supabase exists.
     return (
-      <>
+      <Suspense fallback={<Loading />}>
         <main className="workspace">
           <SetupNotice />
           {process.env.NODE_ENV === "development" && children}
         </main>
         <Taskbar userName="Visitante" />
-      </>
+      </Suspense>
     );
   }
 

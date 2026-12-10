@@ -5,15 +5,19 @@ import { getEaClubId } from "@/lib/ea";
 
 export type ImportItem = {
   match_id: string | null;
-  status: "imported" | "duplicate" | "not_ours" | "invalid";
+  row_id: string | null; // our matches.id, when imported or merged
+  status: "imported" | "merged" | "duplicate" | "not_ours" | "invalid";
   opponent: string | null;
   goals_for: number | null;
   goals_against: number | null;
   played_at: string | null;
+  previous_score?: string; // merged into a match whose typed score was different
+  suggest_merge?: { match_id: string; opponent: string }; // a manual match of another name in the same time window
 };
 
 export type ImportResult = {
   imported: number;
+  merged: number;
   duplicate: number;
   not_ours: number;
   invalid: number;

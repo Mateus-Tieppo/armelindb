@@ -52,8 +52,9 @@ Every match adds more data to that opponent's record.
 ### Match
 
 - Minimum: opponent, our goals, their goals, date (defaults to now).
-- Optional: went to penalties? shootout result, formation/style tags, notes, penalty kicks,
-  shot placements.
+- Optional: went to penalties? shootout result, their GK human/AI, a few style tags, notes, penalty kicks,
+  goal placements.
+- **Not tracked** (decided 2026-12-11): their formation, how full their squad is.
 - No game mode field.
 - Our own lineup and scorers are **not** tracked. The site is about the opponent.
 
@@ -62,14 +63,16 @@ Every match adds more data to that opponent's record.
 - Both **quick tags** (tap to add) and **free text**.
 - Notes exist **per match** and **per team** (general scouting notes). The team page
   shows the per-match notes aggregated alongside the general ones.
-- Tag catalog: draft in [TAGS.md](TAGS.md), under review. The minimum form is not final; we'll
-  decide it once the app is usable.
+- Tags: a **short list** of 7 (decided 2026-12-11) in `src/lib/tags.ts`. The longer idea list stays in
+  [TAGS.md](TAGS.md) to pick from later. Tags saved under ids that are later removed still show and can be unticked.
 
-### Placement data and heatmaps
+### Placement data and heatmaps (built 2026-12-11)
 
-- **Free placement**: click anywhere on a drawn goal or pitch. We store normalized coordinates
+- **Free placement**: click anywhere on a drawn goal (no pitch: decided 2026-12-11, goals only, no shot origin,
+  no saves). We store normalized coordinates
   (`x`, `y` in 0..1, allowing slightly outside the frame for misses).
-- Points from every match against the same team are combined into **heatmaps** on the team page.
+- Points from every match against the same team are combined into **heatmaps** on the team page: the frame is
+  split into 3 x 2 zones (left/middle/right x low/high) shaded by share, with every exact spot drawn on top.
 - Coordinate convention: seen from **behind the shooter** (as the game camera shows it).
 - Events to record (all optional per match):
 
@@ -77,16 +80,22 @@ Every match adds more data to that opponent's record.
 |---|---|---|---|
 | Their penalty kick | goal | result (goal/saved/missed) | where their takers shoot |
 | Our penalty kick | goal | their GK dive (left/center/right), result | their GK's dive habits, where we beat him |
-| Open-play goal **we scored** | goal, plus shot origin on the pitch (optional) | — | their GK's weak spots |
-| Open-play goal **we conceded** | goal, plus shot origin on the pitch (optional) | — | where they finish from and to |
+| Open-play goal **we scored** | goal | — | their GK's weak spots |
+| Open-play goal **we conceded** | goal | — | where they finish |
+
+- Stored in `goal_events` (`kind` goal/penalty, `side` for/against, `x`, `y`, `outcome`, `gk_dive`). Each click is
+  saved immediately on the match page; a penalty clicked outside the frame is recorded as missed.
 
 - Where they attack and defend (pitch zones) is **not** entered by hand. It's only planned through AI replay analysis.
 
 ## Pages (v1 draft)
 
 - **Busca / Times**: search opponents by name; list of all opponents.
-- **Time (team page)**: record across all games, goals for/against, list of all matches,
-  most frequent tags, general notes plus per-match notes, heatmaps. Actions: rename, merge.
+- **Time (team page)**, `/times/[id]` (built 2026-12-11): record, shootouts, GK type count, tag counts, 4 goal
+  heatmaps (our goals, their goals, our penalties with their keeper's dives, their penalties), EA stats (humans per
+  game, human GK, shots, pass and tackle accuracy, reds, quits, GK save types, their most frequent players),
+  general team notes (`teams.notes`), all matches with tags/notes. Actions: rename, merge (`merge_teams()`;
+  refused for two different EA clubs). The teams list search also matches old names.
 - **Registrar partida**: quick form; full details optional / collapsible.
 - **Geral (overview)**: our overall record, most-played opponents, totals.
 
@@ -161,7 +170,7 @@ Revisit when:
 
 Until then, a member imports by paste after each session (about 10 seconds; EA keeps only the last 5 per type).
 
-### Plan: notes during the game + EA data afterwards (drafts and merging)
+### Notes during the game + EA data afterwards (drafts and merging): built 2026-12-11
 
 The problem: EA creates nothing when a game starts. There's no per-game URL or ID. A match only appears in EA's
 list **after it ends** (`matchId` and `timestamp`). So notes taken during the game always exist before EA's record, and
@@ -193,6 +202,6 @@ Assumption: **only one person logs a given game**, so there's no handling for tw
    - **"Juntar partidas"**: merge two records of the same game. Notes, tags and placements come from the
      manual one, score and stats from the EA one.
 
-Schema changes this needs: `matches.status` (`draft` / `complete`), `started_at`, a score that can be null while
-in draft, and `import_ea_matches()` changed from "create or skip" to "fill in a draft, create, or skip".
-Build it together with the manual match form.
+Implemented in `supabase/migrations/20261211000000_match_drafts.sql` (`start_match()`, `merge_matches()`, the
+new `import_ea_matches()`), pages `/partidas/nova` and `/partidas/[id]`, and the import page's merge suggestions.
+The manual-match row is matched when its `ea_match_id` is null (draft or with a typed score).

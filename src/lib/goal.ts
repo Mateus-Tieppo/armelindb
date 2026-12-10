@@ -1,0 +1,61 @@
+// Goal-frame geometry shared by the match page (placing) and the opponent page (heatmaps).
+// Coordinates are normalized, seen from behind the shooter: x 0 = left post .. 1 = right post,
+// y 0 = ground .. 1 = crossbar. Penalties that miss can land a little outside (see the SQL checks).
+
+export type GoalKind = "goal" | "penalty";
+export type GoalSide = "for" | "against";
+export type PenaltyOutcome = "goal" | "saved" | "missed";
+export type GkDive = "left" | "center" | "right";
+
+export type GoalEvent = {
+  id: string;
+  kind: GoalKind;
+  side: GoalSide;
+  x: number;
+  y: number;
+  outcome: PenaltyOutcome | null;
+  gk_dive: GkDive | null;
+};
+
+export const X_MIN = -0.2;
+export const X_MAX = 1.2;
+export const Y_MAX = 1.4;
+
+// SVG drawing: the frame is 300 x 100 units (about the real 7.32 m x 2.44 m ratio) with room around it.
+export const GOAL_W = 300;
+export const GOAL_H = 100;
+export const PAD_X = -X_MIN * GOAL_W; // 60
+export const GROUND_Y = Y_MAX * GOAL_H; // 140
+export const VIEW_W = (X_MAX - X_MIN) * GOAL_W; // 420
+export const VIEW_H = GROUND_Y + 12;
+
+export const toSvg = (x: number, y: number) => ({ cx: PAD_X + x * GOAL_W, cy: GROUND_Y - y * GOAL_H });
+
+export function fromSvg(sx: number, sy: number) {
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  const round = (v: number) => Math.round(v * 1000) / 1000;
+  return {
+    x: round(clamp((sx - PAD_X) / GOAL_W, X_MIN, X_MAX)),
+    y: round(clamp((GROUND_Y - sy) / GOAL_H, 0, Y_MAX)),
+  };
+}
+
+export const insideFrame = (x: number, y: number) => x >= 0 && x <= 1 && y <= 1;
+
+// Short pt-BR description, e.g. "baixo, esquerda".
+export function zoneLabel(x: number, y: number) {
+  if (!insideFrame(x, y)) return y > 1 ? "por cima" : x < 0 ? "fora, à esquerda" : "fora, à direita";
+  const h = x < 1 / 3 ? "esquerda" : x > 2 / 3 ? "direita" : "meio";
+  const v = y < 0.5 ? "baixo" : "alto";
+  return `${v}, ${h}`;
+}
+
+export const EVENT_TYPES = [
+  { key: "goal-for", kind: "goal", side: "for", label: "Gol nosso" },
+  { key: "goal-against", kind: "goal", side: "against", label: "Gol deles" },
+  { key: "penalty-for", kind: "penalty", side: "for", label: "Pênalti nosso" },
+  { key: "penalty-against", kind: "penalty", side: "against", label: "Pênalti deles" },
+] as const satisfies readonly { key: string; kind: GoalKind; side: GoalSide; label: string }[];
+
+export const OUTCOME_LABELS: Record<PenaltyOutcome, string> = { goal: "gol", saved: "defendido", missed: "pra fora" };
+export const DIVE_LABELS: Record<GkDive, string> = { left: "esquerda", center: "ficou no meio", right: "direita" };

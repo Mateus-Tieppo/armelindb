@@ -1,4 +1,7 @@
+import { Suspense } from "react";
+import Link from "next/link";
 import { Window } from "@/components/Window";
+import { LoadingWindow } from "@/components/LoadingWindow";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,7 +17,16 @@ type TeamRecord = {
   last_played_at: string | null;
 };
 
-export default async function TeamsPage({ searchParams }: PageProps<"/">) {
+// searchParams is read inside the boundary so client navigations can reuse the prefetched shell.
+export default function TeamsPage({ searchParams }: PageProps<"/">) {
+  return (
+    <Suspense fallback={<LoadingWindow title="Times adversários" />}>
+      <TeamsList searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function TeamsList({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { q } = await searchParams;
   const query = typeof q === "string" ? q.trim() : "";
   const teams = await loadTeams(query);
@@ -52,7 +64,9 @@ export default async function TeamsPage({ searchParams }: PageProps<"/">) {
               <tbody>
                 {teams.map((t) => (
                   <tr key={t.id}>
-                    <td>{t.name}</td>
+                    <td>
+                      <Link href={`/times/${t.id}`}>{t.name}</Link>
+                    </td>
                     <td>{t.games}</td>
                     <td>{t.wins}</td>
                     <td>{t.draws}</td>
@@ -80,7 +94,15 @@ async function loadTeams(query: string): Promise<TeamRecord[]> {
     .select("id, name, games, wins, draws, losses, goals_for, goals_against, last_played_at")
     .order("last_played_at", { ascending: false, nullsFirst: false })
     .limit(500);
-  if (query) req = req.ilike("name", `%${query.replace(/[%_\\]/g, (c) => `\\${c}`)}%`);
+  if (query) {
+    // Old names (aliases) are searched too.
+    const pattern = `%${query.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+    const { data: aliased } = await supabase.from("team_aliases").select("team_id").ilike("name", pattern).limit(100);
+    const ids = (aliased ?? []).map((a) => a.team_id as string);
+    req = ids.length
+      ? req.or(`name.ilike.${JSON.stringify(pattern)},id.in.(${ids.join(",")})`)
+      : req.ilike("name", pattern);
+  }
   const { data, error } = await req;
   if (error) throw new Error(error.message);
   return data as TeamRecord[];
