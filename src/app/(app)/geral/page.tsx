@@ -31,10 +31,11 @@ type RecentMatch = {
 type Overview = { teams: TeamRecord[]; recent: RecentMatch[]; withoutEa: number };
 
 const MIN_GAMES_FOR_RANKING = 2;
+const OVERVIEW_TITLE = "Armelin FC — Visão geral";
 
 export default function OverviewPage() {
   return (
-    <Suspense fallback={<LoadingWindow title="Geral — Armelin FC" />}>
+    <Suspense fallback={<LoadingWindow title={OVERVIEW_TITLE} />}>
       <OverviewView />
     </Suspense>
   );
@@ -61,12 +62,15 @@ async function OverviewView() {
   return (
     <>
       <Window
-        title="Geral — Armelin FC"
+        title={OVERVIEW_TITLE}
         status={[`${played.length} adversário(s)`, `${games} partida(s) com placar`]}
       >
         <div className="stack">
           {games === 0 ? (
-            <p className="muted">Nenhuma partida com placar ainda. Importe do EA ou registre uma partida.</p>
+            <p>
+              Nenhuma partida com placar ainda. <Link href="/importar">Importar do EA</Link> ou{" "}
+              <Link href="/partidas/nova">registrar uma partida</Link>.
+            </p>
           ) : (
             <>
               <div className="record">
@@ -75,7 +79,8 @@ async function OverviewView() {
                 <Stat label="Empates" value={draws} />
                 <Stat label="Derrotas" value={losses} />
                 <Stat label="Aproveitamento" value={points == null ? "—" : `${points}%`} hint="Pontos ganhos (3 por vitória, 1 por empate) sobre o total possível" />
-                <Stat label="Gols" value={`${gf} : ${ga}`} />
+                <Stat label="Gols marcados" value={gf} />
+                <Stat label="Gols sofridos" value={ga} />
                 <Stat label="Saldo" value={gf - ga > 0 ? `+${gf - ga}` : gf - ga} />
               </div>
               {form.length > 0 && (

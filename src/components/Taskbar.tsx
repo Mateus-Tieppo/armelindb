@@ -8,7 +8,6 @@ const ITEMS = [
   { href: "/", label: "Times" },
   { href: "/importar", label: "Importar do EA" },
   { href: "/partidas/nova", label: "Registrar partida" },
-  { href: "/geral", label: "Geral" },
   { href: "/membros", label: "Membros" },
 ];
 
@@ -17,7 +16,12 @@ export function Taskbar({ userName }: { userName: string }) {
 
   return (
     <nav className="taskbar" aria-label="Navegação principal">
-      <Link href="/" className="start-button">
+      <Link
+        href="/geral"
+        className="start-button"
+        aria-label="Armelin — visão geral"
+        aria-current={pathname === "/geral" ? "page" : undefined}
+      >
         <span aria-hidden="true">⚽</span>
         <span className="label">Armelin</span>
       </Link>
