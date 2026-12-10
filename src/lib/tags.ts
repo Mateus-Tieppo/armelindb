@@ -8,7 +8,9 @@ export const GK_TYPES = [
 // The squad's own list (decided 2026-12-11 with the team). Labels are the team's slang.
 export const TAGS = [
   { id: "attack.lobbed_through_ball", label: "Enfiada por cima abuser" },
-  { id: "attack.running_goal", label: "Gol correndo" },
+  // "Gol correndo" was split in two (2026-12-11); the old id keeps the attacking meaning.
+  { id: "attack.running_goal", label: "Tentam gol correndo" },
+  { id: "defense.concedes_running_goal", label: "Tomam gol correndo" },
   { id: "gk_weak.chip", label: "Toma gol de cavadinha" },
   { id: "defense.madara_cdm", label: "Volante Madara" },
   { id: "attack.vovozinha", label: "Vovozinha abuser" },
