@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { saveMatch, type FormState } from "../actions";
 import { useMatchScore, type ScoreSide } from "./MatchScore";
 import { GK_TYPES, TAGS } from "@/lib/tags";
+import { FORMATIONS } from "@/lib/formations";
 
 export type MatchFormData = {
   id: string;
@@ -14,6 +15,7 @@ export type MatchFormData = {
   penalties_for: number | null;
   penalties_against: number | null;
   gk_type: string | null;
+  formation: string | null;
   tags: string[];
   notes: string;
   worked: string;
@@ -147,6 +149,24 @@ export function MatchForm({ match, teamNames }: { match: MatchFormData; teamName
         <legend>Adversário</legend>
         <div className="stack">
           <RadioGroup name="gk_type" label="Goleiro deles" options={GK_TYPES} value={match.gk_type} />
+          <div className="field-row">
+            <label htmlFor="formation">Formação deles:</label>
+            <input
+              id="formation"
+              name="formation"
+              list="formations"
+              defaultValue={match.formation ?? ""}
+              placeholder="ex.: 4-3-3"
+              maxLength={20}
+              size={12}
+              autoComplete="off"
+            />
+            <datalist id="formations">
+              {FORMATIONS.map((f) => (
+                <option key={f} value={f} />
+              ))}
+            </datalist>
+          </div>
           <div className="tag-list">
             {TAGS.map((tag) => (
               <span className="field-row" key={tag.id}>

@@ -24,6 +24,7 @@ type MatchRow = {
   penalties_against: number | null;
   result: string | null;
   gk_type: string | null;
+  formation: string | null;
   tags: string[];
   notes: string;
   worked: string;
@@ -240,7 +241,7 @@ async function loadTeam(id: string): Promise<TeamData | null> {
     supabase
       .from("matches")
       .select(
-        "id, played_at, status, goals_for, goals_against, penalties_for, penalties_against, result, gk_type, tags, notes, worked, failed, " +
+        "id, played_at, status, goals_for, goals_against, penalties_for, penalties_against, result, gk_type, formation, tags, notes, worked, failed, " +
           "ea_match_id, ea_match_type, ea_data",
       )
       .eq("team_id", id)
@@ -286,15 +287,15 @@ function demoData(id: string): TeamData {
   });
   const match = (i: number, date: string, gf: number, ga: number, extra: Partial<MatchRow> = {}): MatchRow => ({
     id: `m${i}`, played_at: date, status: "complete", goals_for: gf, goals_against: ga, penalties_for: null, penalties_against: null,
-    result: gf > ga ? "W" : gf < ga ? "L" : "D", gk_type: null, tags: [], notes: "", worked: "", failed: "", ea_match_id: null, ea_match_type: null, ea_data: null, ...extra,
+    result: gf > ga ? "W" : gf < ga ? "L" : "D", gk_type: null, formation: null, tags: [], notes: "", worked: "", failed: "", ea_match_id: null, ea_match_type: null, ea_data: null, ...extra,
   });
   return {
     team: { id, name: "Time Exemplo", ea_club_id: "77", notes: "Exemplo (modo dev, sem Supabase). Atacante 10 sempre corta pro meio." },
     aliases: ["Time Exempo"],
     matches: [
-      match(1, "2026-12-09T23:10:00Z", 3, 1, { ea_match_id: "e1", ea_match_type: "1", ea_data: eaData(3, 1, true), gk_type: "human", tags: ["attack.lobbed_through_ball", "gk_weak.chip"], notes: "Goleiro sai mal nos cruzamentos.", worked: "Cavadinha no goleiro deles.", failed: "Bola longa: a zaga deles é alta." }),
-      match(2, "2026-12-02T22:40:00Z", 1, 1, { ea_match_id: "e2", ea_match_type: "3", ea_data: eaData(1, 1, false), gk_type: "ai", penalties_for: 4, penalties_against: 3, tags: ["attack.aerial"] }),
-      match(3, "2026-11-25T23:00:00Z", 0, 2, { gk_type: "human", notes: "Jogaram com 11 humanos." }),
+      match(1, "2026-12-09T23:10:00Z", 3, 1, { ea_match_id: "e1", ea_match_type: "1", ea_data: eaData(3, 1, true), gk_type: "human", formation: "4-3-3", tags: ["attack.lobbed_through_ball", "gk_weak.chip"], notes: "Goleiro sai mal nos cruzamentos.", worked: "Cavadinha no goleiro deles.", failed: "Bola longa: a zaga deles é alta." }),
+      match(2, "2026-12-02T22:40:00Z", 1, 1, { ea_match_id: "e2", ea_match_type: "3", ea_data: eaData(1, 1, false), gk_type: "ai", formation: "4-3-3", penalties_for: 4, penalties_against: 3, tags: ["attack.aerial"] }),
+      match(3, "2026-11-25T23:00:00Z", 0, 2, { gk_type: "human", formation: "4-2-3-1", notes: "Jogaram com 11 humanos." }),
     ],
     events: [
       ev(1, "goal", "for", 0.1, 0.15), ev(2, "goal", "for", 0.15, 0.3), ev(3, "goal", "for", 0.85, 0.2), ev(4, "goal", "for", 0.2, 0.1),

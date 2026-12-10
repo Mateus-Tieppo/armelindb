@@ -1,7 +1,7 @@
 # Tag catalog: DRAFT for review
 
-> **Idea list.** The form uses the squad's own list of 10 from `src/lib/tags.ts` (decided with the team on 2026-12-11). Formation and
-> squad are not tracked. Pick from here when you want to swap a tag in.
+> **Idea list.** The form uses the squad's own list of 10 from `src/lib/tags.ts` (decided with the team on 2026-12-11). Formation is a
+> field on the form (suggestions in `src/lib/formations.ts`); squad is not tracked. Pick from here when you want to swap a tag in.
 
 The labels are what the site shows (pt-BR). The keys in `code` are what we store; they won't
 change if a label is renamed. **Cut freely**: fewer tags means faster logging. Anything that doesn't fit goes in the free-text notes.

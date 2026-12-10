@@ -337,6 +337,27 @@ await test("Armelin review: worked/failed are kept from both records when mergin
   });
 });
 
+await test("formation: game format only, kept when merging a draft into its EA match", async () => {
+  await as(MEMBER, async (tx) => {
+    const d = await draft(tx, "Formation FC", T0 + 60000);
+    for (const ok of ["4-3-3", "4-2-3-1", "4-1-2-1-2 (2)", "5-3-2"]) {
+      await tx.query(`update public.matches set formation = $2 where id = $1`, [d, ok]);
+    }
+    for (const bad of ["433", "4-3-3-", "4-3-3 (10)", "a-b-c", "4-3"]) {
+      await rejects(tx, `update public.matches set formation = $2 where id = $1`, [d, bad], /check/);
+    }
+    const r = await importEa(tx, [eaMatch({ id: "f1", opp: "960", oppName: "Formation FC", gf: 2, ga: 1, ts: T0 + 60000 })]);
+    assert.equal(r.merged, 1); // the import fills the draft in, formation untouched
+    assert.equal((await one(tx, `select formation from public.matches where id = $1`, [d])).formation, "5-3-2");
+
+    const a = await draft(tx, "Formation FC", T0 + 70000);
+    const b = await draft(tx, "Formation FC", T0 + 70060);
+    await tx.query(`update public.matches set formation = '4-4-2' where id = $1`, [b]);
+    const kept = (await one(tx, `select public.merge_matches($1, $2) as id`, [a, b])).id;
+    assert.equal((await one(tx, `select formation from public.matches where id = $1`, [kept])).formation, "4-4-2");
+  });
+});
+
 // ---- opponent page
 const teamId = async (tx, name) => (await one(tx, `select team_id from public.find_or_create_team($1)`, [name])).team_id;
 

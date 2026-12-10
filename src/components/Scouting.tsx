@@ -4,6 +4,7 @@ import { GoalHeatmap, HeatmapLegend } from "./GoalHeatmap";
 import { formatDate, formatScore, RESULT_LABEL } from "@/lib/format";
 import { GK_SIDE_LABELS, gkSide, keeperPoint, type GkSide, type GoalEvent } from "@/lib/goal";
 import { GK_TYPES, tagLabel } from "@/lib/tags";
+import { formationShares } from "@/lib/formations";
 
 // What we know about an opponent, built from all matches against them. Shown on the team page and at the top of
 // the match page (there without the current match), so it can be read mid-match.
@@ -17,6 +18,7 @@ export type ScoutMatch = {
   penalties_against: number | null;
   result: string | null;
   gk_type: string | null;
+  formation: string | null;
   tags: string[];
 };
 
@@ -40,6 +42,7 @@ export function TeamSummary({ matches, showForm = false }: { matches: ScoutMatch
   const tagCounts = new Map<string, number>();
   for (const m of matches) for (const t of m.tags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
   const gkCounts = GK_TYPES.map((g) => ({ label: g.label, n: matches.filter((m) => m.gk_type === g.key).length })).filter((g) => g.n);
+  const formations = formationShares(matches.map((m) => m.formation));
   const form = scored.slice(0, 5).reverse(); // matches come newest first
 
   return (
@@ -69,6 +72,19 @@ export function TeamSummary({ matches, showForm = false }: { matches: ScoutMatch
         </div>
       )}
       {gkCounts.length > 0 && <p>Goleiro deles: {gkCounts.map((g) => `${g.label} em ${g.n}`).join(", ")} partida(s).</p>}
+      {formations.known > 0 && (
+        <div className="field-row tag-counts">
+          <span>Formação deles:</span>
+          {formations.shares.map((f) => (
+            <span key={f.formation} className="tag-chip" title={`${f.n} de ${formations.known} partida(s) com formação marcada`}>
+              {f.formation} <b>{f.pct}%</b>
+            </span>
+          ))}
+          <span className="muted">
+            ({formations.known} de {matches.length} partida(s) com formação)
+          </span>
+        </div>
+      )}
       {tagCounts.size > 0 && (
         <div className="tag-counts">
           {[...tagCounts]
