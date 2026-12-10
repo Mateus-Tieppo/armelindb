@@ -331,7 +331,7 @@ input.score {
 .heat-dot { fill: #ffffff; stroke: #1b1b1b; stroke-width: 1.5; }
 .heat-dot-saved { fill: #1b1b1b; stroke: #ffffff; }
 .heat-miss { stroke: #777; stroke-width: 2.5; fill: none; }
-.heat-thirds { stroke: #1b1b1b; stroke-opacity: 0.25; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+.heat-image { image-rendering: auto; }
 
 .heat-legend {
   display: inline-flex;
@@ -339,14 +339,13 @@ input.score {
   gap: 2px;
 }
 
-.heat-legend-swatch {
+.heat-legend-bar {
   display: inline-block;
-  width: 14px;
+  width: 90px;
   height: 10px;
+  margin: 0 4px;
+  border: 1px solid #7f9db9;
 }
-
-.heat-legend-swatch:first-of-type { margin-left: 4px; }
-.heat-legend-swatch:last-of-type { margin-right: 4px; }
 
 .compact-panel {
   align-self: flex-start;

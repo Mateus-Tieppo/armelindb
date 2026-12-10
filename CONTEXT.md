@@ -77,8 +77,9 @@ Every match adds more data to that opponent's record.
   no saves). We store normalized coordinates
   (`x`, `y` in 0..1, allowing slightly outside the frame for misses).
 - Points from every match against the same team are combined into **heatmaps** on the team page and at the top of
-  the match page: the frame is split into a 15 x 5 grid of square cells shaded by count, with every exact spot
-  drawn on top and faint lines at the thirds and the half (the zones the lists name, "baixo, esquerda").
+  the match page: a smooth density map (each spot spreads a small soft blob; see-through = nothing, dark blue =
+  several spots close together; one spot alone stays light blue), drawn as a small PNG built on the server (`src/lib/heatImage.ts`), with every exact spot on top.
+  Hovering one of the six zones (thirds x high/low, "baixo, esquerda") shows the counts.
   Penalties get two maps per side: where the ball went and where the keeper went (a save counts as the keeper
   at the ball).
 - Coordinate convention: seen from **behind the shooter** (as the game camera shows it).

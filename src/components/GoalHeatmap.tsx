@@ -1,4 +1,5 @@
 import { KeeperIcon } from "./GoalMarks";
+import { HEAT_STOPS, heatImage } from "@/lib/heatImage";
 import {
   GOAL_H,
   GOAL_W,
@@ -14,23 +15,15 @@ import {
   type GoalEvent,
 } from "@/lib/goal";
 
-// Goal heatmap: the frame is split into a fine grid of square cells, shaded by how many points fall in each
-// (one blue ramp, darkest = the busiest cell), with every exact spot drawn on top. Faint dashed lines mark the
-// thirds and the half, the zones the match page names ("baixo, esquerda"). Hover a cell or a spot for details.
+// Goal heatmap: every point inside the frame spreads a small soft blob; the blobs add up, from see-through
+// (nothing) to dark blue (several spots close together). Exact spots are drawn on top. Hovering one of the six
+// zones (thirds x high/low, the words the match page uses) or a spot shows the numbers.
 //   mode "shots":  where the ball went. Misses (penalties outside the frame) are grey crosses.
 //   mode "keeper": where the keeper went on penalties (a save counts as the keeper at the ball).
 
-const COLS = 15;
-const ROWS = 5; // 300 x 100 frame -> 20 x 20 cells
-const RAMP = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac"]; // light -> dark
-
 type Point = { x: number; y: number; ev: GoalEvent };
 
-function cellOf(p: { x: number; y: number }) {
-  const col = Math.min(COLS - 1, Math.max(0, Math.floor(p.x * COLS)));
-  const row = Math.min(ROWS - 1, Math.max(0, Math.floor((1 - p.y) * ROWS))); // row 0 is the top of the goal
-  return row * COLS + col;
-}
+const ZONES = [0, 1, 2].flatMap((col) => [0, 1].map((row) => ({ col, row }))); // row 0 = high
 
 export function GoalHeatmap({
   events,
@@ -50,11 +43,6 @@ export function GoalHeatmap({
       : events.map((ev) => ({ x: ev.x, y: ev.y, ev }));
   const inFrame = points.filter((p) => insideFrame(p.x, p.y));
   const outside = points.filter((p) => !insideFrame(p.x, p.y));
-
-  const cells = Array.from({ length: COLS * ROWS }, () => 0);
-  for (const p of inFrame) cells[cellOf(p)]++;
-  const max = Math.max(1, ...cells);
-  const size = GOAL_W / COLS;
   const top = GROUND_Y - GOAL_H;
   const noun = mode === "keeper" ? "vez(es)" : events[0]?.kind === "penalty" ? "cobrança(s)" : "gol(s)";
 
@@ -62,35 +50,27 @@ export function GoalHeatmap({
     <svg className="heatmap-svg" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={label}>
       <rect x={0} y={0} width={VIEW_W} height={VIEW_H} className="goal-sky" />
       <rect x={0} y={GROUND_Y} width={VIEW_W} height={VIEW_H - GROUND_Y} className="goal-grass" />
-      <rect x={PAD_X} y={top} width={GOAL_W} height={GOAL_H} className="goal-net" />
+      <image
+        href={heatImage(inFrame)}
+        x={PAD_X}
+        y={top}
+        width={GOAL_W}
+        height={GOAL_H}
+        preserveAspectRatio="none"
+        className="heat-image"
+      />
 
-      {cells.map((n, i) => {
-        if (n === 0) return null;
-        const col = i % COLS;
-        const row = Math.floor(i / COLS);
-        const step = Math.min(RAMP.length - 1, Math.ceil((n / max) * RAMP.length) - 1);
-        const share = Math.round((n / inFrame.length) * 100);
-        const where = zoneLabel((col + 0.5) / COLS, 1 - (row + 0.5) / ROWS);
+      {/* Invisible zones, only for the hover numbers. */}
+      {ZONES.map(({ col, row }) => {
+        const n = inFrame.filter((p) => Math.min(2, Math.floor(p.x * 3)) === col && (p.y >= 0.5 ? 0 : 1) === row).length;
+        const share = inFrame.length ? Math.round((n / inFrame.length) * 100) : 0;
         return (
-          <rect
-            key={i}
-            x={PAD_X + col * size + 1}
-            y={top + row * size + 1}
-            width={size - 2}
-            height={size - 2}
-            rx={2}
-            fill={RAMP[step]}
-          >
-            <title>{`${where}: ${n} ${noun} (${share}%)`}</title>
+          <rect key={`${col}-${row}`} x={PAD_X + (col * GOAL_W) / 3} y={top + (row * GOAL_H) / 2} width={GOAL_W / 3} height={GOAL_H / 2} fill="transparent">
+            <title>{`${zoneLabel((col + 0.5) / 3, row === 0 ? 0.75 : 0.25)}: ${n} ${noun} (${share}%)`}</title>
           </rect>
         );
       })}
 
-      {/* Thirds and half, as reference for "esquerda / meio / direita" and "alto / baixo". */}
-      {[1, 2].map((i) => (
-        <line key={i} x1={PAD_X + (GOAL_W * i) / 3} x2={PAD_X + (GOAL_W * i) / 3} y1={top} y2={GROUND_Y} className="heat-thirds" />
-      ))}
-      <line x1={PAD_X} x2={PAD_X + GOAL_W} y1={top + GOAL_H / 2} y2={top + GOAL_H / 2} className="heat-thirds" />
       <path d={`M ${PAD_X} ${GROUND_Y} V ${top} H ${PAD_X + GOAL_W} V ${GROUND_Y}`} className="goal-frame" />
 
       {mode === "keeper"
@@ -128,14 +108,13 @@ export function GoalHeatmap({
   );
 }
 
-// Small legend for the ramp and the marks, shown once per page.
+// Legend for the color scale and the marks, shown once per page.
 export function HeatmapLegend() {
+  const gradient = `linear-gradient(to right, ${HEAT_STOPS.map(([t, c]) => `${c} ${t * 100}%`).join(", ")})`; // t = 0 is white
   return (
     <span className="heat-legend muted">
-      menos
-      {RAMP.map((c) => (
-        <span key={c} className="heat-legend-swatch" style={{ background: c }} />
-      ))}
+      nada
+      <span className="heat-legend-bar" style={{ background: gradient }} />
       mais · ○ gol · ● defendido · ✕ pra fora ·
       <svg width={14} height={14} viewBox="-11 -13 22 22" className="marker-inline" aria-hidden="true">
         <KeeperIcon />
