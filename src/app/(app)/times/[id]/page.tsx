@@ -299,7 +299,7 @@ function demoData(id: string): TeamData {
     events: [
       ev(1, "goal", "for", 0.1, 0.15), ev(2, "goal", "for", 0.15, 0.3), ev(3, "goal", "for", 0.85, 0.2), ev(4, "goal", "for", 0.2, 0.1),
       ev(5, "goal", "against", 0.5, 0.8), ev(6, "goal", "against", 0.8, 0.85), ev(7, "goal", "against", 0.9, 0.7),
-      ev(8, "penalty", "for", 0.1, 0.2, "goal", [0.8, 0.3]), ev(9, "penalty", "for", 0.85, 0.15, "saved"), ev(10, "penalty", "for", 0.15, 0.7, "goal", [0.5, 0.2]), ev(11, "penalty", "for", 1.1, 0.4, "missed", [0.2, 0.3]),
+      ev(8, "penalty", "for", 0.1, 0.2, "goal", [0.8, 0.3]), ev(9, "penalty", "for", 0.85, 0.15, "saved", [0.5, 0.3]), ev(10, "penalty", "for", 0.15, 0.7, "goal", [0.5, 0.2]), ev(11, "penalty", "for", 1.1, 0.4, "missed", [0.2, 0.3]),
       ev(12, "penalty", "against", 0.9, 0.2, "goal", [0.15, 0.25]), ev(13, "penalty", "against", 0.85, 0.8, "goal"), ev(14, "penalty", "against", 0.5, 1.2, "missed", [0.75, 0.3]),
     ],
     others: [{ id: "00000000-0000-0000-0000-000000000099", name: "Outro Time" }],

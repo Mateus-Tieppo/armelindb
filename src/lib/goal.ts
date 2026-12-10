@@ -13,8 +13,8 @@ export type GoalEvent = {
   x: number;
   y: number;
   outcome: PenaltyOutcome | null;
-  // Penalties only: where the goalkeeper went, same coordinates as the shot. Null when unknown. Saves store the
-  // ball's spot (older saves may have null: see keeperPoint).
+  // Penalties only: where the goalkeeper went, same coordinates as the shot. Null when unknown. Read it through
+  // keeperPoint(): for a save the keeper is at the ball, whatever is stored here.
   gk_x: number | null;
   gk_y: number | null;
 };
@@ -66,9 +66,10 @@ export type GkSide = "left" | "center" | "right";
 export const GK_SIDE_LABELS: Record<GkSide, string> = { left: "esquerda", center: "meio", right: "direita" };
 export const gkSide = (x: number): GkSide => (x < 1 / 3 ? "left" : x > 2 / 3 ? "right" : "center");
 
-// Where the keeper went on a penalty, if known. A save counts as the keeper being where the ball was.
+// Where the keeper went on a penalty, if known. A save always means the keeper was where the ball was: older
+// saves can hold another spot (null, or a left/middle/right guess converted from the old "Goleiro pulou").
 export function keeperPoint(e: GoalEvent): { x: number; y: number } | null {
-  if (e.gk_x != null && e.gk_y != null) return { x: e.gk_x, y: e.gk_y };
   if (e.outcome === "saved") return { x: e.x, y: e.y };
+  if (e.gk_x != null && e.gk_y != null) return { x: e.gk_x, y: e.gk_y };
   return null;
 }

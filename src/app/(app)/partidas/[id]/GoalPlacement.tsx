@@ -16,6 +16,7 @@ import {
   fromSvg,
   gkSide,
   insideFrame,
+  keeperPoint,
   toSvg,
   zoneLabel,
   type GoalEvent,
@@ -207,7 +208,7 @@ export function GoalPlacement({
                 <li key={ev.id}>
                   {i + 1}. {zoneLabel(ev.x, ev.y)}
                   {ev.outcome && ev.outcome !== "goal" && ` (${OUTCOME_LABELS[ev.outcome]})`}
-                  {ev.gk_x != null && `, goleiro foi: ${GK_SIDE_LABELS[gkSide(ev.gk_x)]}`}{" "}
+                  {keeperText(ev)}{" "}
                   <button type="button" className="link-button" onClick={() => remove(ev)}>
                     remover
                   </button>
@@ -236,10 +237,16 @@ function GoalBackground() {
   );
 }
 
+function keeperText(ev: GoalEvent) {
+  const k = keeperPoint(ev);
+  return k ? `, goleiro foi: ${GK_SIDE_LABELS[gkSide(k.x)]}` : "";
+}
+
 // A shot, and for penalties the keeper with a dashed line to the ball.
 function EventMarks({ ev }: { ev: GoalEvent }) {
   const shot = toSvg(ev.x, ev.y);
-  const gk = ev.gk_x != null && ev.gk_y != null ? toSvg(ev.gk_x, ev.gk_y) : null;
+  const k = keeperPoint(ev);
+  const gk = k ? toSvg(k.x, k.y) : null;
   const apart = gk != null && Math.hypot(gk.cx - shot.cx, gk.cy - shot.cy) > 1; // a save puts both on one spot
   return (
     <g>
