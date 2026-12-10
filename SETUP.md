@@ -23,27 +23,35 @@ The app runs at http://localhost:3000. If `.env.local` isn't set, the pages stil
    the legacy `anon` key also works). **Never** use the secret / `service_role` key in this app.
 4. Create `.env.local` from `.env.example` and fill in both values.
 
-## 2. Login (Supabase e-mail + password)
+## 2. Login (Supabase e-mail + password, self sign-up for listed e-mails)
 
-1. Supabase → **Authentication → Sign In / Providers → Email**: leave it enabled.
-2. Supabase → **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up".
-   Accounts are only created by hand, so nobody can register themselves with the public key.
+Players create their own account on the site ("crie sua conta" on the login page), but only if their e-mail
+was added to the members list first. A database hook refuses every other sign-up.
 
-## 3. Members (account + allowlist)
+1. Run the migrations first (step 1): the hook function `public.hook_before_user_created` must exist.
+2. Supabase → **Authentication → Hooks** → **Before User Created** → add hook → type **Postgres**,
+   schema `public`, function `hook_before_user_created`. Enable it.
+   **Do this before step 3**, or anyone could register with the public key.
+3. Supabase → **Authentication → Sign In / Providers → Email**: leave it enabled, and turn **off**
+   "Confirm email" (Supabase's free mailer only delivers to the project's own team, so players would never
+   get the confirmation).
+4. Supabase → **Authentication → Sign In / Providers**: turn **on** "Allow new users to sign up".
 
-Two things per player. The e-mail must be in `public.members`, or the account sees nothing (enforced by RLS,
-as a second safeguard in case sign-ups are ever turned back on).
+Accepted risk: with confirmation off, until a listed player signs up, someone who knows that exact e-mail could
+register it first. If a player says their e-mail is "already taken", remove and re-add it in Membros and delete
+the stray account in Supabase → Authentication → Users. Accounts not on the list see nothing anyway (RLS).
 
-1. Supabase → **Authentication → Users → Add user → Create new user**: e-mail plus a starting password, with
-   **Auto Confirm User** checked. No e-mail is sent (Supabase's built-in mailer only delivers to the project's
-   own team, so invitations and magic links aren't used). Give the player their password yourself.
-2. Supabase → **SQL Editor**:
-   ```sql
-   insert into public.members (email, display_name) values ('jogador@exemplo.com', 'Apelido');
-   ```
-   E-mails are stored lowercase.
+## 3. First member
 
-A members page in the site (add/remove players, change password) is planned.
+The list starts empty, so add yourself once in Supabase → **SQL Editor** (which bypasses RLS):
+
+```sql
+insert into public.members (email, display_name) values ('voce@exemplo.com', 'Seu apelido');
+```
+
+Then open the site, click **crie sua conta** and pick your password. Everyone else is added on the site's
+**Membros** page, where each member can also change their own password and nickname. Nobody can remove
+themselves, and the last member can't be removed.
 
 ## 3b. EA club ID (for "Importar do EA")
 

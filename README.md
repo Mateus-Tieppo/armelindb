@@ -6,7 +6,7 @@ match adds more data.
 
 > **Status:** early development. Login, the members allowlist, the EA match import, the opponents list, the
 > manual match form (drafts merged with EA data, goal placement) and the opponent page (heatmaps, EA stats,
-> rename/merge) are built and tested locally. The Supabase project isn't created yet and nothing is deployed.
+> rename/merge) and the members page (self sign-up for listed e-mails) are built and tested locally. The Supabase project isn't created yet and nothing is deployed.
 
 ## Docs
 
@@ -52,7 +52,7 @@ CI runs lint, typecheck, build and DB tests on every push and PR (`.github/workf
 - **Next.js 16** (App Router) on **Vercel**. This version differs from older Next.js: middleware is now
   `src/proxy.ts`, and **Cache Components** is on. Read `node_modules/next/dist/docs/` before using an API you
   haven't used in this version.
-- **Supabase**: Postgres, Row Level Security, e-mail/password auth (sign-ups off, accounts created by hand).
+- **Supabase**: Postgres, Row Level Security, e-mail/password auth (self sign-up only for e-mails on the members list, via an auth hook).
 - **GitHub Actions**: CI, and a daily keep-alive so the free Supabase project doesn't pause.
 - **UI**: Windows XP look via a vendored, patched copy of [XP.css](src/styles/xp/README.md). Interface text is in
   **Portuguese (pt-BR)**; code, comments and docs are in English.
@@ -64,7 +64,7 @@ src/
   proxy.ts                 session refresh + redirect to /login (optimistic check only)
   app/
     layout.tsx             <html>, XP.css, desktop background
-    login/                 e-mail/password form (server action)
+    login/                 e-mail/password sign-in; login/criar-conta: sign-up for listed e-mails
     auth/signout/          POST → sign out
     (app)/                 everything behind login
       layout.tsx           member gate (behind <Suspense>) + taskbar
@@ -74,6 +74,7 @@ src/
       partidas/[id]/       match editor: score, shootout, GK type, tags, notes, goal placement; link to EA; delete
       partidas/actions.ts  server actions: start, save, delete, merge, goal events
       times/[id]/          opponent page: record, heatmaps, EA stats, notes, matches, rename/merge
+      membros/             members list, add/remove, own nickname and password
       geral/               overview (placeholder)
   components/              Window (XP window), Taskbar, Clock, SetupNotice, LoadingWindow, GoalHeatmap
   lib/
@@ -118,6 +119,6 @@ Next up (details in [CONTEXT.md](CONTEXT.md)):
 1. ~~Manual match form with drafts merged with EA data~~ (done)
 2. ~~Goal placement on the match page~~ (done: goals and penalties, both sides)
 3. ~~Opponent page: record, matches, notes, tags, EA stats, goal/penalty heatmaps, rename/merge~~ (done)
-4. **Members page**: add/remove players, change password
+4. ~~Members page: add/remove players, change password~~ (done)
 5. **Overview (Geral)**: our overall record and most-played opponents
 6. Phase 2: **AI replay analysis** (GitHub Actions worker, video deleted after analysis)

@@ -18,8 +18,13 @@ Every match adds more data to that opponent's record.
 ## Users and access
 
 - Squad only, about 15 people. **No roles**: every member can create, edit, delete, rename and merge.
-- Login with **Supabase Auth, e-mail + password**. (Discord login was dropped on 2026-12-10.) Public
-  sign-ups are off, so accounts are created by hand in the Supabase dashboard.
+- Login with **Supabase Auth, e-mail + password**. (Discord login was dropped on 2026-12-10.)
+- **Self sign-up for listed e-mails** (decided 2026-12-11): a member adds a player's e-mail on the **Membros**
+  page, the player creates their own account. A "Before User Created" auth hook (`hook_before_user_created`)
+  refuses e-mails not on the list. E-mail confirmation is off (free mailer limits), accepting that a listed
+  e-mail could be claimed by someone else before the player signs up (fix: remove and re-add, delete the account).
+- Members page `/membros`: list with account status and last sign-in, add, remove (not yourself, never the
+  last one), own nickname, change own password (current password required).
 - Access is also limited to an **allowlist of e-mails** (`public.members`), enforced in the database
   with Postgres Row Level Security (RLS), not only in the UI. An account that isn't on the list sees nothing.
 - Every record stores who created it and who last edited it (taken from the login).

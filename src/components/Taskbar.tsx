@@ -9,6 +9,7 @@ const ITEMS = [
   { href: "/importar", label: "Importar do EA" },
   { href: "/partidas/nova", label: "Registrar partida" },
   { href: "/geral", label: "Geral" },
+  { href: "/membros", label: "Membros" },
 ];
 
 export function Taskbar({ userName }: { userName: string }) {
