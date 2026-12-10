@@ -157,8 +157,7 @@ Optional image attachment of the post-match stats screen; later, AI could read t
 
 ## EA match import (built, 2026-12-10)
 
-EA's unofficial Pro Clubs endpoints return JSON to a normal browser, but block server requests (403).
-So a member opens the EA link for our club, presses Ctrl+A and Ctrl+C, and pastes into **Importar do EA**
+EA's unofficial Pro Clubs endpoints return JSON. A member opens the EA link for our club, presses Ctrl+A and Ctrl+C, and pastes into **Importar do EA**
 (`/importar`). The database function `import_ea_matches()` then:
 
 - skips matches already imported (by EA `matchId`) and matches that don't involve our club;
@@ -171,17 +170,10 @@ per type, so import after every session. Our club ID (Armelin FC = **622407**) i
 
 ### Plan: automatic EA retrieval (not built)
 
-Wanted: matches imported automatically, with no paste. **Not built** because EA's CDN blocks every request
-that isn't a real person's browser (server, GitHub Actions, scripts). Automating it would mean getting around
-that bot protection (disguising requests as a browser, or headless browsers on a schedule). We decided not to:
-it's circumvention, and it's fragile, since EA can tighten the block at any time and imports would silently stop.
+Wanted: matches imported automatically, with no paste. `import_ea_matches()` already takes the raw JSON, so it
+only needs a new data source.
 
-Revisit when:
-- EA publishes an official API or developer access for Pro Clubs (the import function only needs a new data
-  source; `import_ea_matches()` already takes the raw JSON), or
-- EA stops blocking non-browser requests to these endpoints.
-
-Until then, a member imports by paste after each session (about 10 seconds; EA keeps only the last 5 per type).
+For now, a member imports by paste after each session (about 10 seconds; EA keeps only the last 5 per type).
 
 ### Notes during the game + EA data afterwards (drafts and merging): built 2026-12-11
 

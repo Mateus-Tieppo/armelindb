@@ -20,9 +20,9 @@ add the keep-alive secrets, and import the repo in Vercel.
 - Platform: we play on PC. It doesn't matter for the site (crossplay), so there's no platform field.
 - Q19's "point for later": AI replay analysis, now planned as phase 2.
 - Where they attack/defend: only through AI; it isn't entered by hand.
-- EA endpoints: they work from a browser, so we import by paste (see EA_DATA.md).
+- EA endpoints: we import by paste (see EA_DATA.md).
 - Hosting: no notebook, no Render. Vercel + Supabase + GitHub Actions.
-- Automatic EA retrieval: parked until EA offers an official API (see CONTEXT.md, "Plan: automatic EA retrieval").
+- Automatic EA retrieval: not built yet (see CONTEXT.md, "Plan: automatic EA retrieval").
 - Login: Supabase e-mail + password, not Discord.
 - EA match `timestamp` = kickoff. Draft ↔ EA time window: about 10 min before to 25 min after kickoff.
 - Only one person logs a given game, so there's no handling for two people editing the same game.

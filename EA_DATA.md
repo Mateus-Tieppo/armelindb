@@ -8,8 +8,7 @@ Checked on 2026-12-10 against live FC 27 data.
   `matchType` is `leagueMatch`, `playoffMatch` or `friendlyMatch`.
 - Club search (to find a club ID): `https://proclubs.ea.com/api/fc/allTimeLeaderboard/search?platform=common-gen5&clubName=<name>`.
   (`/clubs/search` now returns 404.)
-- **It works in a normal browser. Server requests get a 403 from EA's CDN.** We don't try to get around that,
-  so a member pastes the page into `/importar`.
+- A member opens it in the browser and pastes the page into `/importar`.
 - It's unofficial and undocumented, so EA can change or remove it at any time. Manual entry stays available.
 - It only returns the **last 5 matches per type**, so someone should import after every session.
 
