@@ -30,7 +30,8 @@ type Point = { x: number; y: number };
 // its own marks. Each event is saved right away; the list below the goal undoes.
 // Penalties: tick "Goleiro defendeu" and click where he saved it (one click: keeper and ball on one spot), or
 // click the shot and then where the keeper went (shown as a keeper icon). In dev without Supabase (`demo`), clicks only change local state.
-// Goals: "Somar no placar" (ticked by default) also adds the goal to the score. The +1 buttons in the score row open
+// Goals and penalties: "Somar no placar" (ticked by default) also adds the goal to the score; for a penalty only
+// when it went in (untick it for a shootout). The +1 buttons in the score row open
 // the matching goal tab here with it unticked, since that goal is already counted.
 export function GoalPlacement({
   matchId,
@@ -112,7 +113,7 @@ export function GoalPlacement({
     };
     setPendingShot(null);
     setSaved(false);
-    if (!isPenalty && addToScore && !score.linked) score.bump(current.side, 1);
+    if (addToScore && !score.linked && (!isPenalty || draft.outcome === "goal")) score.bump(current.side, 1);
     setAddToScore(true);
     setFromButton(false);
     setEvents((list) => [...list, draft]);
@@ -196,6 +197,14 @@ export function GoalPlacement({
               <div className="field-row goal-options">
                 <input type="checkbox" id="pen-saved" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
                 <label htmlFor="pen-saved">Goleiro defendeu</label>
+                {!score.linked && !saved && (
+                  <>
+                    <input type="checkbox" id="pen-add-to-score" checked={addToScore} onChange={(e) => setAddToScore(e.target.checked)} />
+                    <label htmlFor="pen-add-to-score" title="Só conta se for gol. Desmarque na disputa de pênaltis.">
+                      Somar no placar
+                    </label>
+                  </>
+                )}
                 <span className="muted">
                   · {saved ? "Clique onde o goleiro defendeu." : "1º clique: onde a bola foi (fora da trave = perdido)."}
                 </span>
