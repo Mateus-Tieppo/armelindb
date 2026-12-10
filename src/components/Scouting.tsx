@@ -104,22 +104,28 @@ export function TeamSummary({ matches, showForm = false }: { matches: ScoutMatch
 // and them attacking (their goals, their penalties, where our keeper went).
 export function GoalHeatmaps({ events }: { events: GoalEvent[] }) {
   const pick = (kind: string, side: string) => events.filter((e) => e.kind === kind && e.side === side);
+  const ourShots = pick("shot", "for");
+  const theirShots = pick("shot", "against");
   const ourPens = pick("penalty", "for");
   const theirPens = pick("penalty", "against");
   return (
     <div className="stack">
       <HeatmapLegend />
       <div className="heatmap-grid">
-        <Heat title="Nossos gols" events={pick("goal", "for")} />
+        <Heat title="Nossos chutes" events={ourShots}>
+          <OutcomeSummary events={ourShots} />
+        </Heat>
         <Heat title="Nossos pênaltis" events={ourPens}>
-          <PenaltySummary events={ourPens} />
+          <OutcomeSummary events={ourPens} />
         </Heat>
         <Heat title="Goleiro deles nos pênaltis" events={ourPens} keeper>
           <KeeperSummary events={ourPens} />
         </Heat>
-        <Heat title="Gols deles" events={pick("goal", "against")} />
+        <Heat title="Chutes deles" events={theirShots}>
+          <OutcomeSummary events={theirShots} />
+        </Heat>
         <Heat title="Pênaltis deles" events={theirPens}>
-          <PenaltySummary events={theirPens} />
+          <OutcomeSummary events={theirPens} />
         </Heat>
         <Heat title="Nosso goleiro nos pênaltis" events={theirPens} keeper>
           <KeeperSummary events={theirPens} />
@@ -156,7 +162,7 @@ function Heat({
   );
 }
 
-function PenaltySummary({ events }: { events: GoalEvent[] }) {
+function OutcomeSummary({ events }: { events: GoalEvent[] }) {
   const c = (o: string) => events.filter((e) => e.outcome === o).length;
   return (
     <p className="muted">

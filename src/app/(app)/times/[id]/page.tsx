@@ -74,7 +74,7 @@ async function TeamView({ params }: Pick<PageProps<"/times/[id]">, "params">) {
         <TeamSummary matches={matches} showForm />
       </Window>
 
-      <Window title="Onde a bola entrou" status={["Visto de trás de quem chutou. Passe o mouse para ver os números."]}>
+      <Window title="Onde a bola foi" status={["Visto de trás de quem chutou. Passe o mouse para ver os números."]}>
         <GoalHeatmaps events={events} />
       </Window>
 
@@ -268,7 +268,7 @@ async function loadTeam(id: string): Promise<TeamData | null> {
 
 // Dev-only sample so the page can be worked on without Supabase (see README, "Quick start").
 function demoData(id: string): TeamData {
-  const ev = (i: number, kind: "goal" | "penalty", side: "for" | "against", x: number, y: number, outcome: GoalEvent["outcome"] = null, gk: [number, number] | null = null): GoalEvent => ({
+  const ev = (i: number, kind: "shot" | "penalty", side: "for" | "against", x: number, y: number, outcome: GoalEvent["outcome"] = "goal", gk: [number, number] | null = null): GoalEvent => ({
     id: `d${i}`, kind, side, x, y, outcome, gk_x: gk?.[0] ?? null, gk_y: gk?.[1] ?? null,
   });
   const player = (name: string, pos: string, goals: number, rating: number) => ({
@@ -298,8 +298,8 @@ function demoData(id: string): TeamData {
       match(3, "2026-11-25T23:00:00Z", 0, 2, { gk_type: "human", formation: "4-2-3-1", notes: "Jogaram com 11 humanos." }),
     ],
     events: [
-      ev(1, "goal", "for", 0.1, 0.15), ev(2, "goal", "for", 0.15, 0.3), ev(3, "goal", "for", 0.85, 0.2), ev(4, "goal", "for", 0.2, 0.1),
-      ev(5, "goal", "against", 0.5, 0.8), ev(6, "goal", "against", 0.8, 0.85), ev(7, "goal", "against", 0.9, 0.7),
+      ev(1, "shot", "for", 0.1, 0.15), ev(2, "shot", "for", 0.15, 0.3), ev(3, "shot", "for", 0.85, 0.2), ev(4, "shot", "for", 0.2, 0.1),
+      ev(5, "shot", "against", 0.5, 0.8), ev(6, "shot", "against", 0.8, 0.85), ev(7, "shot", "against", 0.9, 0.7), ev(15, "shot", "for", 0.5, 0.4, "saved"), ev(16, "shot", "for", 1.1, 0.6, "missed"), ev(17, "shot", "against", 0.3, 0.5, "saved"),
       ev(8, "penalty", "for", 0.1, 0.2, "goal", [0.8, 0.3]), ev(9, "penalty", "for", 0.85, 0.15, "saved", [0.5, 0.3]), ev(10, "penalty", "for", 0.15, 0.7, "goal", [0.5, 0.2]), ev(11, "penalty", "for", 1.1, 0.4, "missed", [0.2, 0.3]),
       ev(12, "penalty", "against", 0.9, 0.2, "goal", [0.15, 0.25]), ev(13, "penalty", "against", 0.85, 0.8, "goal"), ev(14, "penalty", "against", 0.5, 1.2, "missed", [0.75, 0.3]),
     ],

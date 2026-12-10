@@ -18,6 +18,7 @@ import {
   gkSide,
   insideFrame,
   keeperPoint,
+  shotOutcome,
   toSvg,
   zoneLabel,
   type GoalEvent,
@@ -26,13 +27,13 @@ import {
 type TypeKey = (typeof EVENT_TYPES)[number]["key"];
 type Point = { x: number; y: number };
 
-// One tab per kind of event (our goals, their goals, our penalties, their penalties); each tab's goal shows only
+// One tab per kind of event (our shots, their shots, our penalties, their penalties); each tab's goal shows only
 // its own marks. Each event is saved right away; the list below the goal undoes.
-// Penalties: tick "Goleiro defendeu" and click where he saved it (one click: keeper and ball on one spot), or
-// click the shot and then where the keeper went (shown as a keeper icon). In dev without Supabase (`demo`), clicks only change local state.
-// Goals and penalties: "Somar no placar" (ticked by default) also adds the goal to the score; for a penalty only
-// when it went in (untick it for a shootout). The +1 buttons in the score row open
-// the matching goal tab here with it unticked, since that goal is already counted.
+// Shots and penalties: click where the ball went (outside the frame = missed); with "Goleiro defendeu" ticked the
+// click is where the keeper saved it. Penalties not saved take a second click: where the keeper went (keeper icon).
+// "Somar no placar" (ticked by default) adds the shot to the score when it is a goal (untick it for a shootout).
+// The +1 buttons in the score row open the matching shot tab here with it unticked, since that goal is already
+// counted. In dev without Supabase (`demo`), clicks only change local state.
 export function GoalPlacement({
   matchId,
   initial,
@@ -44,7 +45,7 @@ export function GoalPlacement({
 }) {
   const score = useMatchScore();
   const [events, setEvents] = useState(initial);
-  const [type, setType] = useState<TypeKey>("goal-for");
+  const [type, setType] = useState<TypeKey>("shot-for");
   const [addToScore, setAddToScore] = useState(true);
   const [fromButton, setFromButton] = useState(false); // opened by +1: this goal is already in the score
   const rootRef = useRef<HTMLDivElement>(null);
@@ -71,7 +72,7 @@ export function GoalPlacement({
   const { onPlaceRequest } = score;
   useEffect(() => {
     onPlaceRequest((side: ScoreSide) => {
-      setType(side === "for" ? "goal-for" : "goal-against");
+      setType(side === "for" ? "shot-for" : "shot-against");
       setPendingShot(null);
       setSaved(false);
       setError(null);
@@ -90,36 +91,33 @@ export function GoalPlacement({
   function click(e: MouseEvent<SVGSVGElement>) {
     const p = pointFrom(e);
     setError(null);
-    if (!isPenalty) {
-      if (!insideFrame(p.x, p.y)) return setError("Gol tem que ser dentro da trave.");
-      return save(p, null);
-    }
+    if (!isPenalty) return save(p, null);
     if (pendingShot) return save(pendingShot, p); // second click: the keeper
     if (saved && insideFrame(p.x, p.y)) return save(p, p); // saved: the keeper was where the ball was
     setPendingShot(p);
   }
 
   function save(shot: Point, gk: Point | null) {
-    const isSaved = isPenalty && saved && insideFrame(shot.x, shot.y);
+    const outcome = shotOutcome(shot.x, shot.y, saved);
     const draft: GoalEvent = {
       id: `tmp-${++tmpId.current}`,
       kind: current.kind,
       side: current.side,
       x: shot.x,
       y: shot.y,
-      outcome: isPenalty ? (insideFrame(shot.x, shot.y) ? (isSaved ? "saved" : "goal") : "missed") : null,
+      outcome,
       gk_x: gk?.x ?? null,
       gk_y: gk?.y ?? null,
     };
     setPendingShot(null);
     setSaved(false);
-    if (addToScore && !score.linked && (!isPenalty || draft.outcome === "goal")) score.bump(current.side, 1);
+    if (addToScore && !score.linked && outcome === "goal") score.bump(current.side, 1);
     setAddToScore(true);
     setFromButton(false);
     setEvents((list) => [...list, draft]);
     if (demo) return;
     startTransition(async () => {
-      const res = await addGoalEvent({ matchId, kind: draft.kind, side: draft.side, x: shot.x, y: shot.y, saved: isSaved, gk });
+      const res = await addGoalEvent({ matchId, kind: draft.kind, side: draft.side, x: shot.x, y: shot.y, saved, gk });
       if (res.error || !res.id) {
         setError(res.error ?? "Erro ao salvar.");
         setEvents((list) => list.filter((ev) => ev.id !== draft.id));
@@ -142,10 +140,8 @@ export function GoalPlacement({
   }
 
   const count = (kind: string, side: string) => events.filter((e) => e.kind === kind && e.side === side).length;
-  const scoreHint = (side: "for" | "against") => {
-    const total = side === "for" ? score.gf : score.ga;
-    return total == null ? "" : ` de ${total}`;
-  };
+  const goalsMarked = shown.filter((e) => e.outcome === "goal").length;
+  const scoreTotal = current.side === "for" ? score.gf : score.ga;
 
   return (
     <div className="goal-tabs" ref={rootRef}>
@@ -159,7 +155,7 @@ export function GoalPlacement({
             aria-controls="goal-panel"
             onClick={() => switchTab(t.key)}
           >
-            <InlineMark kind={t.kind} side={t.side} outcome={t.kind === "penalty" ? "goal" : null} />
+            <InlineMark kind={t.kind} side={t.side} outcome="goal" />
             {t.label} ({count(t.kind, t.side)})
           </button>
         ))}
@@ -169,10 +165,11 @@ export function GoalPlacement({
         <div className="window-body stack">
           {/* Fixed height so the goal doesn't move between tabs and steps. */}
           <div className="goal-instructions">
-            {!isPenalty && (
+            {!pendingShot && (
               <div className="field-row goal-options">
-                {fromButton ? <b>Clique onde a bola entrou.</b> : <span>Clique onde a bola entrou.</span>}
-                {!score.linked && (
+                <input type="checkbox" id="shot-saved" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
+                <label htmlFor="shot-saved">Goleiro defendeu</label>
+                {!score.linked && !saved && (
                   <>
                     <input
                       type="checkbox"
@@ -183,31 +180,31 @@ export function GoalPlacement({
                         setFromButton(false);
                       }}
                     />
-                    <label htmlFor="add-to-score">Somar no placar</label>
+                    <label
+                      htmlFor="add-to-score"
+                      title={isPenalty ? "Só conta se for gol. Desmarque na disputa de pênaltis." : "Só conta se for gol."}
+                    >
+                      Somar no placar
+                    </label>
                     {fromButton && <span className="muted">(já somado pelo +1)</span>}
                   </>
                 )}
-                <span className="muted">
-                  Marcados: {count(current.kind, current.side)}
-                  {scoreHint(current.side)}.
-                </span>
-              </div>
-            )}
-            {isPenalty && !pendingShot && (
-              <div className="field-row goal-options">
-                <input type="checkbox" id="pen-saved" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-                <label htmlFor="pen-saved">Goleiro defendeu</label>
-                {!score.linked && !saved && (
-                  <>
-                    <input type="checkbox" id="pen-add-to-score" checked={addToScore} onChange={(e) => setAddToScore(e.target.checked)} />
-                    <label htmlFor="pen-add-to-score" title="Só conta se for gol. Desmarque na disputa de pênaltis.">
-                      Somar no placar
-                    </label>
-                  </>
+                <span className="muted">·</span>
+                {fromButton && !saved ? (
+                  <b>Clique onde a bola entrou.</b>
+                ) : (
+                  <span className="muted">
+                    {saved
+                      ? "Clique onde o goleiro defendeu."
+                      : `${isPenalty ? "1º clique: onde" : "Clique onde"} a bola foi (fora da trave = pra fora).`}
+                  </span>
                 )}
-                <span className="muted">
-                  · {saved ? "Clique onde o goleiro defendeu." : "1º clique: onde a bola foi (fora da trave = perdido)."}
-                </span>
+                {!isPenalty && (
+                  <span className="muted">
+                    Gols marcados: {goalsMarked}
+                    {scoreTotal == null ? "" : ` de ${scoreTotal}`}.
+                  </span>
+                )}
               </div>
             )}
             {isPenalty && pendingShot && (

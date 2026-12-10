@@ -1,15 +1,14 @@
 // SVG marks shared by the goal placement (match page) and the heatmaps (team and match pages).
 // Drawn around (0, 0): wrap them in <g transform="translate(x y)">.
 
-// Circle = open-play goal, square = penalty. Green = Armelin shooting, red = opponent shooting.
-// Saved penalty is hollow; missed penalty is a cross.
+// Circle = open-play shot, square = penalty. Green = Armelin shooting, red = opponent shooting.
+// Goal is filled, saved is hollow, missed is a cross.
 export function ShotMarker({ kind, side, outcome }: { kind: string; side: string; outcome: string | null }) {
   const cls = `marker marker-${side}`;
   if (outcome === "missed") return <path d="M -6 -6 L 6 6 M -6 6 L 6 -6" className={`${cls} marker-cross`} />;
-  if (kind === "penalty") {
-    return <rect x={-6} y={-6} width={12} height={12} className={`${cls}${outcome === "saved" ? " marker-hollow" : ""}`} />;
-  }
-  return <circle r={6} className={cls} />;
+  const hollow = outcome === "saved" ? " marker-hollow" : "";
+  if (kind === "penalty") return <rect x={-6} y={-6} width={12} height={12} className={cls + hollow} />;
+  return <circle r={6} className={cls + hollow} />;
 }
 
 // Small goalkeeper figure (yellow kit), where the keeper went on a penalty.

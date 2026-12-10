@@ -199,7 +199,7 @@ async function OverviewView() {
         </Window>
       )}
 
-      <Window title="Onde a bola entrou — todos os adversários" status={[`${events.length} marcação(ões) no total`]}>
+      <Window title="Onde a bola foi — todos os adversários" status={[`${events.length} marcação(ões) no total`]}>
         <GoalHeatmaps events={events} />
       </Window>
 
@@ -379,12 +379,12 @@ function demoData(): Overview {
     result: gf > ga ? "W" : gf < ga ? "L" : "D", gk_type: gk, tags, ea_match_type: type,
     teams: { id: teams.find((t) => t.name === name)!.id, name },
   }));
-  const ev = (i: number, kind: "goal" | "penalty", side: "for" | "against", x: number, y: number, outcome: GoalEvent["outcome"] = null): GoalEvent => ({
+  const ev = (i: number, kind: "shot" | "penalty", side: "for" | "against", x: number, y: number, outcome: GoalEvent["outcome"] = "goal"): GoalEvent => ({
     id: `e${i}`, kind, side, x, y, outcome, gk_x: null, gk_y: null,
   });
   const events = [
-    ev(1, "goal", "for", 0.1, 0.15), ev(2, "goal", "for", 0.12, 0.2), ev(3, "goal", "for", 0.85, 0.8),
-    ev(4, "goal", "against", 0.5, 0.6), ev(5, "penalty", "for", 0.9, 0.2, "goal"), ev(6, "penalty", "against", 0.2, 0.3, "saved"),
+    ev(1, "shot", "for", 0.1, 0.15), ev(2, "shot", "for", 0.12, 0.2), ev(3, "shot", "for", 0.85, 0.8),
+    ev(4, "shot", "against", 0.5, 0.6), ev(5, "penalty", "for", 0.9, 0.2, "goal"), ev(6, "penalty", "against", 0.2, 0.3, "saved"),
   ];
   return { teams, matches, events, withoutEa: 2 };
 }
