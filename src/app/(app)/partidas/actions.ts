@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { GK_TYPES } from "@/lib/tags";
+import { normalizeFormation } from "@/lib/formations";
 import { X_MAX, X_MIN, Y_MAX, insideFrame } from "@/lib/goal";
 
 // All authorization is RLS + the SQL functions; these actions only validate input.
@@ -85,6 +86,9 @@ export async function saveMatch(_prev: FormState, formData: FormData): Promise<F
 
   const gk = text(formData, "gk_type");
   update.gk_type = GK_TYPES.some((g) => g.key === gk) ? gk : null;
+  const formation = normalizeFormation(text(formData, "formation"));
+  if (formation === "invalid") return { error: "Formação inválida (ex.: 4-3-3 ou 4-3-3 (2))." };
+  update.formation = formation;
   // Known ids plus any older ids still ticked; shape-checked so nothing arbitrary is stored.
   update.tags = [...new Set(formData.getAll("tags").map(String).filter((t) => /^[a-z_]+\.[a-z_]+$/.test(t)))].sort();
   const notes = String(formData.get("notes") ?? "").replace(/\r\n/g, "\n").trim();

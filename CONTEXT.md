@@ -57,9 +57,12 @@ Every match adds more data to that opponent's record.
 ### Match
 
 - Minimum: opponent, our goals, their goals, date (defaults to now).
-- Optional: went to penalties? shootout result, their GK human/AI, a few style tags, notes, penalty kicks,
-  goal placements.
-- **Not tracked** (decided 2026-12-11): their formation, how full their squad is.
+- Optional: went to penalties? shootout result, their GK human/AI, their formation, a few style tags, notes,
+  penalty kicks, goal placements.
+- **Their formation** is back (2026-12-11, migration `20261211000600`): typed or picked on the match form in the
+  game's format ("4-3-3", "4-3-3 (2)"); the team page and the top of the match page show the share of each
+  formation among the matches where it was recorded.
+- **Not tracked** (decided 2026-12-11): how full their squad is.
 - No game mode field.
 - Our own lineup and scorers are **not** tracked. The site is about the opponent.
 

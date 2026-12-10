@@ -133,7 +133,7 @@ async function loadMatch(id: string) {
     .from("matches")
     .select(
       "id, team_id, status, started_at, played_at, goals_for, goals_against, penalties_for, penalties_against, " +
-        "gk_type, tags, notes, worked, failed, ea_match_id, ea_match_type, teams(name, notes)",
+        "gk_type, formation, tags, notes, worked, failed, ea_match_id, ea_match_type, teams(name, notes)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -146,7 +146,7 @@ async function loadMatch(id: string) {
     supabase.from("goal_events").select(EVENT_COLUMNS).eq("match_id", id).order("created_at"),
     supabase
       .from("matches")
-      .select("id, played_at, goals_for, goals_against, penalties_for, penalties_against, result, gk_type, tags")
+      .select("id, played_at, goals_for, goals_against, penalties_for, penalties_against, result, gk_type, formation, tags")
       .eq("team_id", m.team_id)
       .neq("id", id)
       .order("played_at", { ascending: false })
@@ -209,6 +209,7 @@ function demoData(id: string) {
     penalties_for: null,
     penalties_against: null,
     gk_type: "human",
+    formation: "4-3-3",
     tags: ["attack.running_goal"],
     notes: "Exemplo (modo dev, sem Supabase).",
     worked: "Pressão no volante deles.",
@@ -221,15 +222,15 @@ function demoData(id: string) {
     id: i, kind, side, x, y, outcome, gk_x: gk?.[0] ?? null, gk_y: gk?.[1] ?? null,
   });
   const events = [ev("demo-1", "goal", "for", 0.12, 0.2), ev("demo-3", "penalty", "for", 0.9, 0.15, "goal", [0.2, 0.3])];
-  const past = (i: number, date: string, gf: number, ga: number, tags: string[] = []): ScoutMatch => ({
+  const past = (i: number, date: string, gf: number, ga: number, tags: string[] = [], formation: string | null = null): ScoutMatch => ({
     id: `p${i}`, played_at: date, goals_for: gf, goals_against: ga, penalties_for: null, penalties_against: null,
-    result: gf > ga ? "W" : gf < ga ? "L" : "D", gk_type: "human", tags,
+    result: gf > ga ? "W" : gf < ga ? "L" : "D", gk_type: "human", formation, tags,
   });
   const history: History = {
     matches: [
-      past(1, "2026-12-09T23:10:00Z", 3, 1, ["attack.lobbed_through_ball", "gk_weak.chip"]),
-      past(2, "2026-12-02T22:40:00Z", 1, 1, ["attack.aerial"]),
-      past(3, "2026-11-25T23:00:00Z", 0, 2),
+      past(1, "2026-12-09T23:10:00Z", 3, 1, ["attack.lobbed_through_ball", "gk_weak.chip"], "4-3-3"),
+      past(2, "2026-12-02T22:40:00Z", 1, 1, ["attack.aerial"], "4-3-3"),
+      past(3, "2026-11-25T23:00:00Z", 0, 2, [], "4-2-3-1"),
     ],
     events: [
       ev("h1", "goal", "for", 0.1, 0.15), ev("h2", "goal", "for", 0.15, 0.3), ev("h3", "goal", "for", 0.2, 0.1), ev("h4", "goal", "for", 0.85, 0.2),
