@@ -120,5 +120,5 @@ Next up (details in [CONTEXT.md](CONTEXT.md)):
 2. ~~Goal placement on the match page~~ (done: goals and penalties, both sides)
 3. ~~Opponent page: record, matches, notes, tags, EA stats, goal/penalty heatmaps, rename/merge~~ (done)
 4. ~~Members page: add/remove players, change password~~ (done)
-5. **Overview (Geral)**: our overall record and most-played opponents
+5. ~~Overview (Geral): our overall record, recent form, most-played, hardest and easiest opponents~~ (done)
 6. Phase 2: **AI replay analysis** (GitHub Actions worker, video deleted after analysis)

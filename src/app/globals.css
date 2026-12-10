@@ -38,7 +38,8 @@ body {
   gap: 20px;
 }
 
-.workspace > .window {
+.workspace > .window,
+.workspace > .overview-pair {
   width: min(960px, 100%);
 }
 
@@ -291,6 +292,33 @@ table.compact td {
 .match-notes {
   max-width: 420px;
   white-space: normal;
+}
+
+/* ---- Overview ---- */
+.form-row {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.form-chip {
+  display: inline-block;
+  width: 20px;
+  line-height: 20px;
+  text-align: center;
+  font-weight: bold;
+  color: #ffffff;
+  text-decoration: none;
+  border: 1px solid #1b1b1b;
+}
+
+.form-W { background: #2e7d32; }
+.form-D { background: #757575; }
+.form-L { background: #c62828; }
+
+.overview-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
 }
 
 /* ---- Members ---- */
