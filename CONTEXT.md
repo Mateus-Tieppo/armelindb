@@ -93,7 +93,7 @@ Every match adds more data to that opponent's record.
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Frontend + backend | **Next.js (TypeScript)** on **Vercel** | The backend is Next.js server code (server actions / route handlers) running as Vercel serverless functions. |
+| Frontend + backend | **Next.js 16 (TypeScript)** on **Vercel** | The backend is Next.js server code (server actions / route handlers) running as Vercel serverless functions. Cache Components is on, so anything that reads the session must render behind `<Suspense>`. `src/proxy.ts` (formerly "middleware") refreshes the session and redirects logged-out users. |
 | DB + Auth + Storage | **Supabase** (Postgres) | Discord OAuth, RLS, storage for screenshots. Most rules live in the DB (RLS + SQL functions such as name normalization and merge). |
 | Repo | Git, GitHub (private) | Vercel deploys automatically from GitHub. |
 | Scheduled / heavy jobs | **GitHub Actions** | Daily Supabase keep-alive now; AI replay worker later. **No notebook, no Render.** |

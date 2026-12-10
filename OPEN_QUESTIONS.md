@@ -12,8 +12,8 @@ Answered items move into [CONTEXT.md](CONTEXT.md).
 
 ## Blocked on setup (you)
 
-- Install **Node.js LTS** and the **GitHub CLI** and run `gh auth login`. See [SETUP.md](SETUP.md).
-- Create the **Supabase** project and run the keep-alive migration, then add the GitHub secrets.
+Follow [SETUP.md](SETUP.md): create the Supabase project, the Discord application and the first member,
+add the keep-alive secrets, and import the repo in Vercel.
 
 ## Resolved (2026-12-10)
 

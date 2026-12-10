@@ -1,0 +1,170 @@
+/* Windows XP look. Components come from XP.css (MIT, https://github.com/botoxparty/XP.css).
+   This file only adds the desktop, the taskbar and the layout. */
+
+:root {
+  --taskbar-height: 34px;
+  --xp-blue: #245edb;
+  --xp-blue-dark: #1941a5;
+  --xp-green: #3c9a3c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+/* Desktop wallpaper: sky + rolling hill, drawn in CSS. */
+.desktop {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 120% 45% at 30% 100%, #4f9a2e 0%, #3f8a22 55%, transparent 56%),
+    radial-gradient(ellipse 90% 35% at 85% 100%, #5aa83a 0%, #47922a 60%, transparent 61%),
+    linear-gradient(180deg, #2a6fd6 0%, #5b9be8 45%, #a9d1f7 75%, #cfe6fb 100%);
+  background-attachment: fixed;
+  font-size: 12px;
+}
+
+/* Main area above the taskbar. */
+.workspace {
+  padding: 24px 24px calc(var(--taskbar-height) + 24px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.workspace > .window {
+  width: min(960px, 100%);
+}
+
+.window-body p:first-child {
+  margin-top: 0;
+}
+
+.centered {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.centered > .window {
+  width: min(420px, 100%);
+}
+
+.muted {
+  color: #555;
+}
+
+.error-text {
+  color: #b00020;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---- Taskbar ---- */
+.taskbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--taskbar-height);
+  display: flex;
+  align-items: stretch;
+  background: linear-gradient(180deg, #3168d5 0%, #4993e6 8%, #2157d7 40%, #1d50c9 88%, #1941a5 100%);
+  border-top: 1px solid #0c2f8a;
+  z-index: 100;
+}
+
+.taskbar a {
+  text-decoration: none;
+}
+
+.start-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 18px 0 10px;
+  color: #fff;
+  font: italic bold 16px "Trebuchet MS", Arial, sans-serif;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6);
+  background: linear-gradient(180deg, #3c9a3c 0%, #5fc35f 10%, #3a9a3a 45%, #2f852f 90%, #276d27 100%);
+  border-radius: 0 12px 12px 0;
+  box-shadow: inset -2px 0 3px rgba(0, 0, 0, 0.3);
+}
+
+.start-button:hover {
+  filter: brightness(1.1);
+}
+
+.taskbar-items {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  padding: 3px 8px;
+  overflow-x: auto;
+}
+
+.taskbar-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 180px;
+  padding: 0 12px;
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #4f8ff0 0%, #3c81f3 50%, #2b6ce0 100%);
+  border: 1px solid #1a49b0;
+}
+
+.taskbar-item:hover {
+  filter: brightness(1.12);
+}
+
+.taskbar-item[aria-current="page"] {
+  background: linear-gradient(180deg, #1e4fb8 0%, #1c47a8 100%);
+  box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.tray {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  color: #fff;
+  font-size: 12px;
+  background: linear-gradient(180deg, #0c8ae8 0%, #129ff0 10%, #0f8ae0 60%, #0b73c6 100%);
+  border-left: 1px solid #0a4fa8;
+  box-shadow: inset 1px 0 1px #18bbff;
+}
+
+.tray form {
+  margin: 0;
+}
+
+.tray button {
+  min-width: 0;
+  padding: 0 8px;
+  min-height: 20px;
+}
+
+@media (max-width: 640px) {
+  .workspace {
+    padding: 10px 6px calc(var(--taskbar-height) + 10px);
+  }
+  .start-button span.label,
+  .tray .user {
+    display: none;
+  }
+}
