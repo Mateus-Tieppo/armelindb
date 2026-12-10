@@ -10,6 +10,9 @@ Answered items move into [CONTEXT.md](CONTEXT.md).
 4. **Replay AI model**: Gemini (native video) vs. Claude (frames). Compare on one real recorded match
    before building the phase-2 worker.
 
+5. **EA timestamp**: is a match's `timestamp` the kickoff or the final whistle? Compare it with a game we
+   remember. This sets the draft ↔ EA time window (CONTEXT.md, "drafts and merging").
+
 ## Blocked on setup (you)
 
 Follow [SETUP.md](SETUP.md): create the Supabase project, turn off sign-ups, and create the first member,

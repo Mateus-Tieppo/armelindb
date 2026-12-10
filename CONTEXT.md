@@ -160,3 +160,37 @@ Revisit when:
 - EA stops blocking non-browser requests to these endpoints.
 
 Until then, a member imports by paste after each session (about 10 seconds; EA keeps only the last 5 per type).
+
+### Plan: notes during the game + EA data afterwards (drafts and merging)
+
+The problem: EA creates nothing when a game starts. There's no per-game URL or ID. A match only appears in EA's
+list **after it ends** (`matchId` and `timestamp`). So notes taken during the game always exist before EA's record, and
+the two have to be merged afterwards. This applies to the paste import as well as any future automatic import;
+only the data source changes.
+
+Assumption: **only one person logs a given game**, so there's no handling for two people editing the same game.
+
+1. **During the game, a draft is created.** "Registrar partida" asks for the opponent, with autocomplete over existing
+   teams so people pick the existing name instead of typing a variant. A **draft** match is saved straight away with the
+   opponent and `started_at` (when the form was opened). Tags, notes and placements are added during the game.
+   The score is optional.
+2. **After the game, the EA import fills in the draft.** For each EA match, look for an open draft with
+   - the **same opponent** (EA club ID, current name or alias), and
+   - `started_at` inside a **time window** before EA's timestamp (initially about 30 min; tune it with real games).
+
+   | Found | Action |
+   |---|---|
+   | 1 matching draft | Fill it in: EA score, `ea_match_id`, `ea_data`; status becomes complete |
+   | No draft | Create a new match from EA data (current behaviour) |
+   | Several (same opponent twice in a row) | Pair them **in time order**: 1st draft ↔ 1st EA match, and so on |
+   | A draft in the time window with a **different** opponent name | Don't merge automatically; the import result asks "'Bodao' parece ser 'Bodao EC', juntar?" |
+
+   **EA's score wins.** If the draft had a typed score that differs, keep EA's and show the difference in the import result.
+3. **Manual fixes** for what auto-matching misses:
+   - **"Vincular à partida do EA"** on a draft: pick one of that opponent's EA matches that isn't linked to notes yet.
+   - **"Juntar partidas"**: merge two records of the same game. Notes, tags and placements come from the
+     manual one, score and stats from the EA one.
+
+Schema changes this needs: `matches.status` (`draft` / `complete`), `started_at`, a score that can be null while
+in draft, and `import_ea_matches()` changed from "create or skip" to "fill in a draft, create, or skip".
+Build it together with the manual match form.
