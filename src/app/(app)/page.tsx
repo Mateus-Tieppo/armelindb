@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { Window } from "@/components/Window";
+import { LoadingWindow } from "@/components/LoadingWindow";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,7 +16,16 @@ type TeamRecord = {
   last_played_at: string | null;
 };
 
-export default async function TeamsPage({ searchParams }: PageProps<"/">) {
+// searchParams is read inside the boundary so client navigations can reuse the prefetched shell.
+export default function TeamsPage({ searchParams }: PageProps<"/">) {
+  return (
+    <Suspense fallback={<LoadingWindow title="Times adversários" />}>
+      <TeamsList searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function TeamsList({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { q } = await searchParams;
   const query = typeof q === "string" ? q.trim() : "";
   const teams = await loadTeams(query);

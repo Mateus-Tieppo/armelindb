@@ -161,7 +161,7 @@ Revisit when:
 
 Until then, a member imports by paste after each session (about 10 seconds; EA keeps only the last 5 per type).
 
-### Plan: notes during the game + EA data afterwards (drafts and merging)
+### Notes during the game + EA data afterwards (drafts and merging): built 2026-12-11
 
 The problem: EA creates nothing when a game starts. There's no per-game URL or ID. A match only appears in EA's
 list **after it ends** (`matchId` and `timestamp`). So notes taken during the game always exist before EA's record, and
@@ -193,6 +193,6 @@ Assumption: **only one person logs a given game**, so there's no handling for tw
    - **"Juntar partidas"**: merge two records of the same game. Notes, tags and placements come from the
      manual one, score and stats from the EA one.
 
-Schema changes this needs: `matches.status` (`draft` / `complete`), `started_at`, a score that can be null while
-in draft, and `import_ea_matches()` changed from "create or skip" to "fill in a draft, create, or skip".
-Build it together with the manual match form.
+Implemented in `supabase/migrations/20261211000000_match_drafts.sql` (`start_match()`, `merge_matches()`, the
+new `import_ea_matches()`), pages `/partidas/nova` and `/partidas/[id]`, and the import page's merge suggestions.
+The manual-match row is matched when its `ea_match_id` is null (draft or with a typed score).

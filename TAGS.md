@@ -1,5 +1,7 @@
 # Tag catalog: DRAFT for review
 
+> The app reads the catalog from `src/lib/tags.ts`. Change it there; keys are stored, labels can change freely.
+
 The labels are what the site shows (pt-BR). The keys in `code` are what we store; they won't
 change if a label is renamed. **Cut freely**: fewer tags means faster logging. Anything that doesn't fit goes in the free-text notes.
 
