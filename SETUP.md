@@ -78,3 +78,10 @@ Cost: about 1 Actions minute a day. Until the secrets exist, the daily run fails
 1. vercel.com → **Add New → Project** → import `GabrielHoppe/armelindb` (Next.js is detected automatically).
 2. Environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_EA_CLUB_ID`.
 3. Deploy, then add the Vercel URL to Supabase's Site URL and Redirect URLs (step 2.4).
+
+### On-demand EA import
+
+Set the server-only `EA_IMPORT_GITHUB_TOKEN` environment variable in Vercel and redeploy. Use a fine-grained token
+for `Mateus-Tieppo/armelindb` with **Actions: Read and write**. The site starts and checks `.github/workflows/ea-import.yml`
+on `main`; the existing workflow secrets continue to authenticate imports to Supabase. The regular schedule can
+keep running independently of this token.

@@ -31,5 +31,5 @@ Read `README.md` and `CONTEXT.md` first; decisions and plans live in `CONTEXT.md
 - **UI**: Windows XP look from the vendored `src/styles/xp/XP.css` (see its README before updating it); reuse
   `components/Window.tsx` for windows.
 - **Keep data entry minimal**: the squad logs matches right after playing; every required field costs time.
-- **EA data**: imported by paste (see `EA_DATA.md`).
+- **EA data**: imported by the existing GitHub Actions workflow (see `EA_DATA.md`).
 - Before pushing: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:db`.

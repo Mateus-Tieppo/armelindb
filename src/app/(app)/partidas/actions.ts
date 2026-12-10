@@ -111,7 +111,7 @@ export async function deleteMatch(formData: FormData) {
   redirect("/partidas/nova");
 }
 
-// Merge two records of the same game. Used by "Vincular à partida do EA" and the import's suggestions.
+// Merge two records of the same game. Used by "Vincular à partida do EA".
 export async function mergeMatches(_prev: FormState, formData: FormData): Promise<FormState> {
   const into = text(formData, "into");
   const from = text(formData, "from");

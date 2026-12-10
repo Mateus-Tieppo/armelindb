@@ -12,7 +12,7 @@ import { MatchForm, type MatchFormData } from "./MatchForm";
 import { GoalPlacement } from "./GoalPlacement";
 import { MatchScoreProvider } from "./MatchScore";
 import type { GoalEvent } from "@/lib/goal";
-import { DeleteMatchButton, LinkEaForm, type EaCandidate } from "./MatchActions";
+import { DeleteMatchButton, LinkEaForm, RefreshEaButton, type EaCandidate } from "./MatchActions";
 
 type MatchRow = Omit<MatchFormData, "opponent" | "linkedToEa"> & {
   status: string;
@@ -78,8 +78,9 @@ async function MatchView({ params }: Pick<PageProps<"/partidas/[id]">, "params">
         <Window title="Vincular à partida do EA">
           <div className="stack">
             <p className="muted">
-              Normalmente a importação do EA junta sozinha. Use isto se esta partida ficou separada da importada.
+              Atualize após o jogo para buscar a partida no EA. Se o vínculo automático não acontecer, escolha a partida abaixo.
             </p>
+            <RefreshEaButton />
             <LinkEaForm matchId={match.id} candidates={candidates} />
           </div>
         </Window>
