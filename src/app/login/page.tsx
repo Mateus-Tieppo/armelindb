@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Window } from "@/components/Window";
 import { SetupNotice } from "@/components/SetupNotice";
@@ -22,7 +23,10 @@ export default function LoginPage() {
           <p>
             <strong>Scout de adversários do Armelin FC.</strong>
           </p>
-          <p className="muted">Não tem conta? Peça para alguém do time criar uma para você.</p>
+          <p className="muted">
+            Primeira vez? Peça para alguém do time adicionar seu e-mail em Membros e{" "}
+            <Link href="/login/criar-conta">crie sua conta</Link>.
+          </p>
           <Suspense fallback={<p>Carregando...</p>}>
             <LoginGate />
           </Suspense>

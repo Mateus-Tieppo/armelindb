@@ -367,4 +367,62 @@ await test("renaming to another team's name is refused", async () => {
   });
 });
 
+// ---- members page and sign-up hook
+async function asAuthAdmin(fn) {
+  await db.exec(`begin; set local role supabase_auth_admin;`);
+  try {
+    return await fn(db);
+  } finally {
+    await db.exec("rollback");
+  }
+}
+const signUpEvent = (email) => JSON.stringify({ metadata: { name: "before-user-created" }, user: { email } });
+
+await test("sign-up hook allows listed e-mails (any case) and refuses others", async () => {
+  await asAuthAdmin(async (tx) => {
+    const ok = await one(tx, `select public.hook_before_user_created($1::jsonb) as r`, [signUpEvent(" Membro@Exemplo.COM ")]);
+    assert.deepEqual(ok.r, {});
+    const no = await one(tx, `select public.hook_before_user_created($1::jsonb) as r`, [signUpEvent("estranho@exemplo.com")]);
+    assert.equal(no.r.error.http_code, 403);
+    assert.match(no.r.error.message, /lista do time/);
+  });
+});
+
+await test("API users cannot call the sign-up hook", async () => {
+  await as(STRANGER, async (tx) => {
+    await rejects(tx, `select public.hook_before_user_created('{}'::jsonb)`, [], /permission denied/);
+  });
+});
+
+await test("member_accounts: account status for members, nothing for others", async () => {
+  await as(MEMBER, async (tx) => {
+    await tx.query(`insert into public.members (email, display_name) values ('novo@exemplo.com', 'Novo')`);
+    const rows = (await tx.query(`select * from public.member_accounts()`)).rows;
+    const me = rows.find((r) => r.email === "membro@exemplo.com");
+    const pending = rows.find((r) => r.email === "novo@exemplo.com");
+    assert.equal(me.has_account, true);
+    assert.equal(me.is_me, true);
+    assert.equal(pending.has_account, false);
+  });
+  await as(STRANGER, async (tx) => {
+    assert.equal((await tx.query(`select * from public.member_accounts()`)).rows.length, 0);
+  });
+});
+
+await test("members: can remove others, not yourself, and never the last one", async () => {
+  await as(MEMBER, async (tx) => {
+    await rejects(tx, `delete from public.members where email = 'membro@exemplo.com'`, [], /a si mesmo/);
+    await tx.query(`insert into public.members (email, display_name) values ('outro@exemplo.com', 'Outro')`);
+    await tx.query(`delete from public.members where email = 'outro@exemplo.com'`);
+    assert.equal((await one(tx, `select count(*)::int as n from public.members`)).n, 1);
+  });
+  // last-member rule, checked as the table owner deleting the only row
+  await db.exec("begin");
+  try {
+    await rejects(db, `delete from public.members`, [], /pelo menos um membro/);
+  } finally {
+    await db.exec("rollback");
+  }
+});
+
 console.log(`${passed} passed${process.exitCode ? ", some FAILED" : ""}`);

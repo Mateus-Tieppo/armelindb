@@ -12,7 +12,7 @@ Answered items move into [CONTEXT.md](CONTEXT.md).
 
 ## Blocked on setup (you)
 
-Follow [SETUP.md](SETUP.md): create the Supabase project, turn off sign-ups, and create the first member,
+Follow [SETUP.md](SETUP.md): create the Supabase project, enable the sign-up hook, and add the first member,
 add the keep-alive secrets, and import the repo in Vercel.
 
 ## Resolved (2026-12-10)

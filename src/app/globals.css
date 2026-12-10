@@ -293,6 +293,16 @@ table.compact td {
   white-space: normal;
 }
 
+/* ---- Members ---- */
+.member-add {
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.password-form {
+  max-width: 320px;
+}
+
 /* ---- Taskbar ---- */
 .taskbar {
   position: fixed;
