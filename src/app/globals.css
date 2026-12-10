@@ -288,10 +288,6 @@ input.score {
   gap: 12px 14px;
 }
 
-.heatmap-grid figcaption .muted {
-  display: block;
-}
-
 @media (max-width: 760px) {
   .heatmap-grid {
     grid-template-columns: 1fr;

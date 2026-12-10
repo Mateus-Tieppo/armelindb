@@ -10,6 +10,7 @@ import { EA_MATCH_TYPE_LABELS } from "@/lib/ea";
 import { formatDateTime, formatScore } from "@/lib/format";
 import { MatchForm, type MatchFormData } from "./MatchForm";
 import { GoalPlacement } from "./GoalPlacement";
+import { MatchScoreProvider } from "./MatchScore";
 import type { GoalEvent } from "@/lib/goal";
 import { DeleteMatchButton, LinkEaForm, type EaCandidate } from "./MatchActions";
 
@@ -57,23 +58,21 @@ async function MatchView({ params }: Pick<PageProps<"/partidas/[id]">, "params">
     <>
       <OpponentHistory teamId={match.team_id} teamName={teamName} notes={match.teams?.notes ?? ""} history={history} />
 
-      <Window title={`Armelin ${formatScore(match.goals_for, match.goals_against)} ${teamName}`} status={status}>
-        <MatchForm
-          match={{ ...match, opponent: match.teams?.name ?? "", linkedToEa: linked }}
-          teamNames={teamNames}
-          demo={demo}
-        />
-      </Window>
+      {/* The score is shared: marking a goal can add it, and +1 opens the goal tab below. */}
+      <MatchScoreProvider
+        matchId={match.id}
+        initial={{ gf: match.goals_for, ga: match.goals_against }}
+        linked={linked}
+        demo={demo}
+      >
+        <Window title={`Armelin ${formatScore(match.goals_for, match.goals_against)} ${teamName}`} status={status}>
+          <MatchForm match={{ ...match, opponent: match.teams?.name ?? "", linkedToEa: linked }} teamNames={teamNames} />
+        </Window>
 
-      <Window title="Gols e pênaltis desta partida">
-        <GoalPlacement
-          matchId={match.id}
-          initial={events}
-          goalsFor={match.goals_for}
-          goalsAgainst={match.goals_against}
-          demo={demo}
-        />
-      </Window>
+        <Window title="Gols e pênaltis desta partida">
+          <GoalPlacement matchId={match.id} initial={events} demo={demo} />
+        </Window>
+      </MatchScoreProvider>
 
       {!linked && (
         <Window title="Vincular à partida do EA">
