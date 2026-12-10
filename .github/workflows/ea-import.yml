@@ -1,0 +1,31 @@
+name: Import EA matches
+
+on:
+  schedule:
+    - cron: "2-57/5 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ea-match-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Fetch and import matches
+        env:
+          NEXT_PUBLIC_EA_CLUB_ID: ${{ vars.EA_CLUB_ID || '622407' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          EA_IMPORT_EMAIL: ${{ secrets.EA_IMPORT_EMAIL }}
+          EA_IMPORT_PASSWORD: ${{ secrets.EA_IMPORT_PASSWORD }}
+        run: node scripts/import-ea.mjs
