@@ -66,12 +66,13 @@ Every match adds more data to that opponent's record.
 - Tags: a **short list** of 7 (decided 2026-12-11) in `src/lib/tags.ts`. The longer idea list stays in
   [TAGS.md](TAGS.md) to pick from later. Tags saved under ids that are later removed still show and can be unticked.
 
-### Placement data and heatmaps (placing built 2026-12-11; heatmaps come with the team page)
+### Placement data and heatmaps (built 2026-12-11)
 
 - **Free placement**: click anywhere on a drawn goal (no pitch: decided 2026-12-11, goals only, no shot origin,
   no saves). We store normalized coordinates
   (`x`, `y` in 0..1, allowing slightly outside the frame for misses).
-- Points from every match against the same team are combined into **heatmaps** on the team page.
+- Points from every match against the same team are combined into **heatmaps** on the team page: the frame is
+  split into 3 x 2 zones (left/middle/right x low/high) shaded by share, with every exact spot drawn on top.
 - Coordinate convention: seen from **behind the shooter** (as the game camera shows it).
 - Events to record (all optional per match):
 
@@ -90,8 +91,11 @@ Every match adds more data to that opponent's record.
 ## Pages (v1 draft)
 
 - **Busca / Times**: search opponents by name; list of all opponents.
-- **Time (team page)**: record across all games, goals for/against, list of all matches,
-  most frequent tags, general notes plus per-match notes, heatmaps. Actions: rename, merge.
+- **Time (team page)**, `/times/[id]` (built 2026-12-11): record, shootouts, GK type count, tag counts, 4 goal
+  heatmaps (our goals, their goals, our penalties with their keeper's dives, their penalties), EA stats (humans per
+  game, human GK, shots, pass and tackle accuracy, reds, quits, GK save types, their most frequent players),
+  general team notes (`teams.notes`), all matches with tags/notes. Actions: rename, merge (`merge_teams()`;
+  refused for two different EA clubs). The teams list search also matches old names.
 - **Registrar partida**: quick form; full details optional / collapsible.
 - **Geral (overview)**: our overall record, most-played opponents, totals.
 

@@ -321,4 +321,50 @@ await test("merge moves goal events from the draft to the EA match", async () =>
   });
 });
 
+// ---- opponent page
+const teamId = async (tx, name) => (await one(tx, `select team_id from public.find_or_create_team($1)`, [name])).team_id;
+
+await test("merge_teams moves matches, aliases and notes; the old name finds the kept team", async () => {
+  await as(MEMBER, async (tx) => {
+    const keep = await teamId(tx, "Real Team FC");
+    const gone = await teamId(tx, "Reall Team");
+    await tx.query(`update public.teams set notes = 'pressiona' where id = $1`, [keep]);
+    await tx.query(`update public.teams set notes = 'goleiro ruim', name = 'Reall Team 2' where id = $1`, [gone]); // 'reall team' becomes an alias
+    await draft(tx, "Reall Team 2", T0 + 99000);
+    await draft(tx, "Real Team FC", T0 + 99900);
+
+    assert.equal((await one(tx, `select public.merge_teams($1, $2) as id`, [keep, gone])).id, keep);
+    assert.equal((await one(tx, `select count(*)::int as n from public.matches where team_id = $1`, [keep])).n, 2);
+    assert.equal((await one(tx, `select count(*)::int as n from public.teams where id = $1`, [gone])).n, 0);
+    assert.equal((await one(tx, `select notes from public.teams where id = $1`, [keep])).notes, "pressiona\n\ngoleiro ruim");
+    assert.equal(await teamId(tx, "reall team 2"), keep);
+    assert.equal(await teamId(tx, "Reall Team"), keep);
+  });
+});
+
+await test("merge_teams carries the EA club ID over; refuses two different EA clubs", async () => {
+  await as(MEMBER, async (tx) => {
+    await importEa(tx, [eaMatch({ id: "mt1", opp: "920", oppName: "Club A", gf: 1, ga: 0, ts: T0 + 200000 })]);
+    await importEa(tx, [eaMatch({ id: "mt2", opp: "921", oppName: "Club B", gf: 1, ga: 0, ts: T0 + 210000 })]);
+    const a = await teamId(tx, "Club A");
+    const b = await teamId(tx, "Club B");
+    await rejects(tx, `select public.merge_teams($1, $2)`, [a, b], /clubes diferentes/);
+
+    const typed = await teamId(tx, "Club A typed");
+    assert.equal((await one(tx, `select public.merge_teams($1, $2) as id`, [typed, a])).id, typed);
+    assert.equal((await one(tx, `select ea_club_id from public.teams where id = $1`, [typed])).ea_club_id, "920");
+    // the next import of club 920 lands on the kept team
+    await importEa(tx, [eaMatch({ id: "mt3", opp: "920", oppName: "Club A", gf: 2, ga: 2, ts: T0 + 220000 })]);
+    assert.equal((await one(tx, `select count(*)::int as n from public.matches where team_id = $1`, [typed])).n, 2);
+  });
+});
+
+await test("renaming to another team's name is refused", async () => {
+  await as(MEMBER, async (tx) => {
+    await teamId(tx, "Taken Name");
+    const t = await teamId(tx, "Other Name");
+    await rejects(tx, `update public.teams set name = 'taken  name' where id = $1`, [t], /unique|Já existe/);
+  });
+});
+
 console.log(`${passed} passed${process.exitCode ? ", some FAILED" : ""}`);

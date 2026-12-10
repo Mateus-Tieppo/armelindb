@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Window } from "@/components/Window";
 import { LoadingWindow } from "@/components/LoadingWindow";
@@ -42,6 +43,9 @@ async function MatchView({ params }: Pick<PageProps<"/partidas/[id]">, "params">
   const status = [
     linked ? `EA: ${EA_MATCH_TYPE_LABELS[match.ea_match_type ?? ""] ?? "vinculada"}` : match.status === "draft" ? "Rascunho" : "Sem dados do EA",
     `Início: ${formatDateTime(match.started_at ?? match.played_at)}`,
+    <Link key="team" href={`/times/${match.team_id}`}>
+      Página do {match.teams?.name ?? "time"}
+    </Link>,
   ];
 
   return (
