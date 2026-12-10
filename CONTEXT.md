@@ -27,7 +27,10 @@ Every match adds more data to that opponent's record.
 
 - Language: **Portuguese (pt-BR)**. Code and docs are in English.
 - **Web first** (desktop), still usable on a phone.
-- **Old-school look**. The exact reference is still open.
+- **Windows XP look**, using the [XP.css](https://github.com/botoxparty/XP.css) library (MIT):
+  windows with title bars, Luna-blue buttons, Tahoma. It's a trial; if the look doesn't work out, swapping
+  the CSS layer shouldn't touch the logic.
+- Name field: shows existing teams **as you type** (autocomplete). There are no typo / "did you mean" suggestions.
 
 ## Domain rules
 
@@ -58,16 +61,25 @@ Every match adds more data to that opponent's record.
 - Both **quick tags** (tap to add) and **free text**.
 - Notes exist **per match** and **per team** (general scouting notes). The team page
   shows the per-match notes aggregated alongside the general ones.
-- Tag catalogs (GK weaknesses, playstyle, formation, ...) still have to be defined together. See
-  [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+- Tag catalog: draft in [TAGS.md](TAGS.md), under review. The minimum form is not final; we'll
+  decide it once the app is usable.
 
 ### Placement data and heatmaps
 
-- **Free placement**: click anywhere on a drawn goal (and possibly on a pitch). We store
-  normalized coordinates (`x`, `y` in 0..1, allowing slightly outside the frame for misses).
-- Points from every match against the same team are combined into **heatmaps** on the
-  team page (e.g. where their penalty takers shoot, where their GK concedes).
+- **Free placement**: click anywhere on a drawn goal or pitch. We store normalized coordinates
+  (`x`, `y` in 0..1, allowing slightly outside the frame for misses).
+- Points from every match against the same team are combined into **heatmaps** on the team page.
 - Coordinate convention: seen from **behind the shooter** (as the game camera shows it).
+- Events to record (all optional per match):
+
+| Event | Where | Extra fields | Heatmap shows |
+|---|---|---|---|
+| Their penalty kick | goal | result (goal/saved/missed) | where their takers shoot |
+| Our penalty kick | goal | their GK dive (left/center/right), result | their GK's dive habits, where we beat him |
+| Open-play goal **we scored** | goal, plus shot origin on the pitch (optional) | — | their GK's weak spots |
+| Open-play goal **we conceded** | goal, plus shot origin on the pitch (optional) | — | where they finish from and to |
+
+- Where they attack and defend (pitch zones) is **not** entered by hand. It's only planned through AI replay analysis.
 
 ## Pages (v1 draft)
 
@@ -81,19 +93,48 @@ Every match adds more data to that opponent's record.
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Frontend + API | **Next.js (TypeScript)** on **Vercel** | Server actions / route handlers. No separate backend in v1. |
-| DB + Auth + Storage | **Supabase** (Postgres) | Discord OAuth, RLS, storage for screenshots. |
+| Frontend + backend | **Next.js (TypeScript)** on **Vercel** | The backend is Next.js server code (server actions / route handlers) running as Vercel serverless functions. |
+| DB + Auth + Storage | **Supabase** (Postgres) | Discord OAuth, RLS, storage for screenshots. Most rules live in the DB (RLS + SQL functions such as name normalization and merge). |
 | Repo | Git, GitHub (private) | Vercel deploys automatically from GitHub. |
-| Later: heavy jobs | Old notebook (or Render) as a **worker** | Only if replay AI analysis is built; it polls a job table in Supabase, so it doesn't need to be exposed to the internet. |
+| Scheduled / heavy jobs | **GitHub Actions** | Daily Supabase keep-alive now; AI replay worker later. **No notebook, no Render.** |
 
-Why not Render for DB/backend in v1: Render's free web services sleep when idle (slow cold
-starts), and its free Postgres is time-limited. Supabase's free tier covers us (50k monthly
-active users; the "15" is not a user limit). One caveat: **free Supabase projects pause after
-about 1 week of no activity**. They can be resumed in the dashboard, or a scheduled ping can keep them awake.
+- No separate backend service is needed. Vercel functions are short-lived (seconds to a few
+  minutes, small request bodies), which is fine for everything except video. Video goes to GitHub Actions.
+- Supabase free tier: 50k monthly active users, 500 MB DB, 1 GB storage. **Free projects pause after
+  about 7 days without activity**. Fixed by the daily keep-alive (`.github/workflows/keepalive.yml`,
+  see [SETUP.md](SETUP.md)).
 
 ## Later / ideas (not v1)
 
-- **AI replay analysis**: upload a recording of a full match, and AI analyzes passing and the midfield
-  game. See notes in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
-- **Match-facts screenshot**: attach the post-match stats screen; possibly have AI read the numbers.
-- **Auto-import from EA's Pro Clubs endpoints** (unofficial). Needs investigation.
+### AI replay analysis (phase 2, right after v1)
+
+Goal: have AI read the game from a full-match recording (passing, midfield, build-up, pressing) and
+produce a **rough heatmap** of where the opponent plays. The video is **not kept**.
+
+Proposed flow, with no server of our own:
+
+1. A member records the match on PC (OBS / NVIDIA / AMD capture, 720p is enough) and drops
+   the file into a shared **Google Drive** folder.
+2. On the match page: **"Analisar replay"**, then pick or paste the Drive file. The site starts a
+   GitHub Actions workflow (`workflow_dispatch`) through the GitHub API.
+3. The runner downloads the file from Drive (service account with access to that folder), shrinks it
+   with ffmpeg, and sends it to the AI model.
+4. The AI returns structured JSON: written analysis, plus play/possession share per pitch zone
+   (for example a 6×4 grid, which becomes the heatmap). It is saved on the match in Supabase.
+5. The runner deletes the video from Drive and from the AI provider.
+
+- Model: still open. Gemini takes video natively. Claude would need frames extracted with ffmpeg
+  (it doesn't take video files directly). We'll compare the cost and quality of both on a real match.
+- Limits: the AI heatmap is approximate (zones, not exact positions). Exact pass counts aren't reliable.
+- Constraints: GitHub Actions free quota for private repos (enough for several matches a week;
+  check usage), and a 6-hour max per job.
+
+### Match-facts screenshot
+Optional image attachment of the post-match stats screen; later, AI could read the numbers.
+
+### EA Pro Clubs endpoints: rejected (2026-12-10)
+`proclubs.ea.com/api/fc/...` is unofficial and undocumented. EA's Akamai CDN answers plain server
+requests with **403 Access Denied**, and EA forum threads report intermittent 403s, timeouts and
+outages on these endpoints during FC 26. Using them from our server would mean imitating a browser
+to get past EA's bot protection. We won't do that, so there is no auto-import. Revisit only if EA
+publishes an official API.
