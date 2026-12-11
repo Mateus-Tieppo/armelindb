@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { GK_TYPES } from "@/lib/tags";
 import { normalizeFormation } from "@/lib/formations";
-import { X_MAX, X_MIN, Y_MAX, insideFrame } from "@/lib/goal";
+import { X_MAX, X_MIN, Y_MAX, shotOutcome } from "@/lib/goal";
 
 // All authorization is RLS + the SQL functions; these actions only validate input.
 
@@ -137,7 +137,7 @@ export type GoalEventInput = {
   side: string;
   x: number;
   y: number;
-  saved: boolean; // penalties: the keeper stopped it (only counts when the shot is inside the frame)
+  saved: boolean; // the keeper stopped it (only counts when the shot is inside the frame)
   gk: { x: number; y: number } | null; // penalties: where the keeper went
 };
 
@@ -147,23 +147,20 @@ const inRange = (x: number, y: number) =>
 export async function addGoalEvent(input: GoalEventInput): Promise<{ id?: string; error?: string }> {
   const { matchId, kind, side, x, y, gk } = input;
   if (!UUID.test(matchId)) return { error: "Partida inválida." };
-  if (kind !== "goal" && kind !== "penalty") return { error: "Tipo inválido." };
+  if (kind !== "shot" && kind !== "penalty") return { error: "Tipo inválido." };
   if (side !== "for" && side !== "against") return { error: "Lado inválido." };
   if (!inRange(x, y)) return { error: "Posição inválida." };
 
-  const row: Record<string, unknown> = { match_id: matchId, kind, side, x, y };
+  const outcome = shotOutcome(x, y, input.saved);
+  const row: Record<string, unknown> = { match_id: matchId, kind, side, x, y, outcome };
   if (kind === "penalty") {
-    // Outside the frame is a miss; inside, a goal unless the keeper saved it.
-    row.outcome = insideFrame(x, y) ? (input.saved ? "saved" : "goal") : "missed";
     // A save means the keeper was where the ball was.
-    const keeper = row.outcome === "saved" ? { x, y } : gk;
+    const keeper = outcome === "saved" ? { x, y } : gk;
     if (keeper) {
       if (!inRange(keeper.x, keeper.y)) return { error: "Posição do goleiro inválida." };
       row.gk_x = keeper.x;
       row.gk_y = keeper.y;
     }
-  } else if (!insideFrame(x, y)) {
-    return { error: "Gol tem que ser dentro da trave." };
   }
 
   const supabase = await createClient();

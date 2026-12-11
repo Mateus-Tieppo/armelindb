@@ -1,10 +1,11 @@
 // Goal-frame geometry shared by the match page (placing) and the opponent page (heatmaps).
 // Coordinates are normalized, seen from behind the shooter: x 0 = left post .. 1 = right post,
-// y 0 = ground .. 1 = crossbar. Penalties that miss can land a little outside (see the SQL checks).
+// y 0 = ground .. 1 = crossbar. Shots that miss can land a little outside (see the SQL checks).
 
-export type GoalKind = "goal" | "penalty";
+// "shot" = open play (every shot, not only goals), "penalty" = a penalty kick.
+export type GoalKind = "shot" | "penalty";
 export type GoalSide = "for" | "against";
-export type PenaltyOutcome = "goal" | "saved" | "missed";
+export type ShotOutcome = "goal" | "saved" | "missed";
 
 export type GoalEvent = {
   id: string;
@@ -12,7 +13,7 @@ export type GoalEvent = {
   side: GoalSide;
   x: number;
   y: number;
-  outcome: PenaltyOutcome | null;
+  outcome: ShotOutcome;
   // Penalties only: where the goalkeeper went, same coordinates as the shot. Null when unknown. Read it through
   // keeperPoint(): for a save the keeper is at the ball, whatever is stored here.
   gk_x: number | null;
@@ -53,22 +54,28 @@ export function zoneLabel(x: number, y: number) {
 }
 
 export const EVENT_TYPES = [
-  { key: "goal-for", kind: "goal", side: "for", label: "Gol nosso" },
-  { key: "goal-against", kind: "goal", side: "against", label: "Gol deles" },
+  { key: "shot-for", kind: "shot", side: "for", label: "Chute nosso" },
+  { key: "shot-against", kind: "shot", side: "against", label: "Chute deles" },
   { key: "penalty-for", kind: "penalty", side: "for", label: "Pênalti nosso" },
   { key: "penalty-against", kind: "penalty", side: "against", label: "Pênalti deles" },
 ] as const satisfies readonly { key: string; kind: GoalKind; side: GoalSide; label: string }[];
 
-export const OUTCOME_LABELS: Record<PenaltyOutcome, string> = { goal: "gol", saved: "defendido", missed: "pra fora" };
+export const OUTCOME_LABELS: Record<ShotOutcome, string> = { goal: "gol", saved: "defendido", missed: "pra fora" };
+
+// Outside the frame is a miss; inside, a goal unless the keeper saved it.
+export const shotOutcome = (x: number, y: number, saved: boolean): ShotOutcome =>
+  insideFrame(x, y) ? (saved ? "saved" : "goal") : "missed";
 
 // Which third the keeper went to, from the shooter's view.
 export type GkSide = "left" | "center" | "right";
 export const GK_SIDE_LABELS: Record<GkSide, string> = { left: "esquerda", center: "meio", right: "direita" };
 export const gkSide = (x: number): GkSide => (x < 1 / 3 ? "left" : x > 2 / 3 ? "right" : "center");
 
-// Where the keeper went on a penalty, if known. A save always means the keeper was where the ball was: older
-// saves can hold another spot (null, or a left/middle/right guess converted from the old "Goleiro pulou").
+// Where the keeper went on a penalty, if known (open-play shots have no keeper position). A save always means the
+// keeper was where the ball was: older saves can hold another spot (null, or a left/middle/right guess converted
+// from the old "Goleiro pulou").
 export function keeperPoint(e: GoalEvent): { x: number; y: number } | null {
+  if (e.kind !== "penalty") return null;
   if (e.outcome === "saved") return { x: e.x, y: e.y };
   if (e.gk_x != null && e.gk_y != null) return { x: e.gk_x, y: e.gk_y };
   return null;

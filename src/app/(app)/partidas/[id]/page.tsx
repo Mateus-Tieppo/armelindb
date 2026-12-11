@@ -69,7 +69,7 @@ async function MatchView({ params }: Pick<PageProps<"/partidas/[id]">, "params">
           <MatchForm match={{ ...match, opponent: match.teams?.name ?? "", linkedToEa: linked }} teamNames={teamNames} />
         </Window>
 
-        <Window title="Gols e pênaltis desta partida">
+        <Window title="Chutes e pênaltis desta partida">
           <GoalPlacement matchId={match.id} initial={events} demo={demo} />
         </Window>
       </MatchScoreProvider>
@@ -218,10 +218,10 @@ function demoData(id: string) {
     ea_match_type: null,
     teams: { name: "Time Exemplo", notes: "Atacante 10 sempre corta pro meio. Goleiro sai mal nos cruzamentos." },
   };
-  const ev = (i: string, kind: "goal" | "penalty", side: "for" | "against", x: number, y: number, outcome: GoalEvent["outcome"] = null, gk: [number, number] | null = null): GoalEvent => ({
+  const ev = (i: string, kind: "shot" | "penalty", side: "for" | "against", x: number, y: number, outcome: GoalEvent["outcome"] = "goal", gk: [number, number] | null = null): GoalEvent => ({
     id: i, kind, side, x, y, outcome, gk_x: gk?.[0] ?? null, gk_y: gk?.[1] ?? null,
   });
-  const events = [ev("demo-1", "goal", "for", 0.12, 0.2), ev("demo-3", "penalty", "for", 0.9, 0.15, "goal", [0.2, 0.3])];
+  const events = [ev("demo-1", "shot", "for", 0.12, 0.2), ev("demo-2", "shot", "for", 0.6, 0.5, "saved"), ev("demo-4", "shot", "for", -0.1, 0.4, "missed"), ev("demo-3", "penalty", "for", 0.9, 0.15, "goal", [0.2, 0.3])];
   const past = (i: number, date: string, gf: number, ga: number, tags: string[] = [], formation: string | null = null): ScoutMatch => ({
     id: `p${i}`, played_at: date, goals_for: gf, goals_against: ga, penalties_for: null, penalties_against: null,
     result: gf > ga ? "W" : gf < ga ? "L" : "D", gk_type: "human", formation, tags,
@@ -233,8 +233,8 @@ function demoData(id: string) {
       past(3, "2026-11-25T23:00:00Z", 0, 2, [], "4-2-3-1"),
     ],
     events: [
-      ev("h1", "goal", "for", 0.1, 0.15), ev("h2", "goal", "for", 0.15, 0.3), ev("h3", "goal", "for", 0.2, 0.1), ev("h4", "goal", "for", 0.85, 0.2),
-      ev("h5", "goal", "against", 0.5, 0.8), ev("h6", "goal", "against", 0.8, 0.85), ev("h7", "goal", "against", 0.9, 0.7),
+      ev("h1", "shot", "for", 0.1, 0.15), ev("h2", "shot", "for", 0.15, 0.3), ev("h3", "shot", "for", 0.2, 0.1), ev("h4", "shot", "for", 0.85, 0.2),
+      ev("h5", "shot", "against", 0.5, 0.8), ev("h6", "shot", "against", 0.8, 0.85), ev("h7", "shot", "against", 0.9, 0.7),
       ev("h8", "penalty", "for", 0.1, 0.2, "goal", [0.8, 0.3]), ev("h9", "penalty", "for", 0.85, 0.15, "saved"), ev("h10", "penalty", "for", 0.15, 0.7, "goal", [0.75, 0.25]),
       ev("h11", "penalty", "against", 0.9, 0.2, "goal", [0.15, 0.25]), ev("h12", "penalty", "against", 0.5, 1.2, "missed", [0.75, 0.3]),
     ],
