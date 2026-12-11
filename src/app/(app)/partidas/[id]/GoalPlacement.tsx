@@ -32,6 +32,8 @@ type Point = { x: number; y: number };
 // Shots and penalties: click where the ball went (outside the frame = missed); with "Goleiro defendeu" ticked the
 // click is where the keeper saved it. Penalties not saved take a second click: where the keeper went (keeper icon).
 // "Somar no placar" (ticked by default) adds the shot to the score when it is a goal (untick it for a shootout).
+// "Visão do goleiro" mirrors the drawn goal so our keeper can click from his own view (facing the shooter); the
+// stored coordinates stay as seen from behind the shooter, like the heatmaps.
 // The +1 buttons in the score row open the matching shot tab here with it unticked, since that goal is already
 // counted. In dev without Supabase (`demo`), clicks only change local state.
 export function GoalPlacement({
@@ -52,6 +54,8 @@ export function GoalPlacement({
   const [saved, setSaved] = useState(false);
   const [pendingShot, setPendingShot] = useState<Point | null>(null); // penalty shot waiting for the keeper click
   const [error, setError] = useState<string | null>(null);
+  const [keeperView, setKeeperView] = useState(false); // goal mirrored: seen by the keeper, facing the shooter
+  const shownX = (x: number) => (keeperView ? 1 - x : x); // for the pt-BR side labels
   const [pending, startTransition] = useTransition();
   const tmpId = useRef(0); // ids for marks not saved yet
 
@@ -85,7 +89,8 @@ export function GoalPlacement({
 
   function pointFrom(e: MouseEvent<SVGSVGElement>): Point {
     const rect = e.currentTarget.getBoundingClientRect();
-    return fromSvg(((e.clientX - rect.left) / rect.width) * VIEW_W, ((e.clientY - rect.top) / rect.height) * VIEW_H);
+    const sx = ((e.clientX - rect.left) / rect.width) * VIEW_W;
+    return fromSvg(keeperView ? VIEW_W - sx : sx, ((e.clientY - rect.top) / rect.height) * VIEW_H);
   }
 
   function click(e: MouseEvent<SVGSVGElement>) {
@@ -221,23 +226,42 @@ export function GoalPlacement({
             )}
           </div>
 
+          <div className="field-row">
+            <button
+              type="button"
+              className="view-toggle"
+              aria-pressed={keeperView}
+              onClick={() => setKeeperView((v) => !v)}
+              title="Inverte o gol para marcar do jeito que o goleiro viu (de frente para quem chutou). Salva igual."
+            >
+              <InlineKeeper />
+              Visão do goleiro
+            </button>
+            <span className="muted">
+              {keeperView ? "Gol visto pelo goleiro, de frente para quem chutou." : "Gol visto de trás de quem chutou."}
+            </span>
+          </div>
+
           <svg
             className="goal-svg"
             viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
             onClick={click}
             role="img"
-            aria-label={`${current.label}: clique para marcar`}
+            aria-label={`${current.label}: clique para marcar${keeperView ? " (visão do goleiro)" : ""}`}
           >
-            <GoalBackground />
-            {shown.map((ev) => (
-              <EventMarks key={ev.id} ev={ev} />
-            ))}
-            {pendingShot && (
-              <g transform={`translate(${toSvg(pendingShot.x, pendingShot.y).cx} ${toSvg(pendingShot.x, pendingShot.y).cy})`}>
-                <ShotMarker kind="penalty" side={current.side} outcome={insideFrame(pendingShot.x, pendingShot.y) ? "goal" : "missed"} />
-                <circle r={10} className="pending-ring" />
-              </g>
-            )}
+            {/* The drawing is symmetric around its middle, so mirroring it in place flips left and right. */}
+            <g transform={keeperView ? `translate(${VIEW_W} 0) scale(-1 1)` : undefined}>
+              <GoalBackground />
+              {shown.map((ev) => (
+                <EventMarks key={ev.id} ev={ev} />
+              ))}
+              {pendingShot && (
+                <g transform={`translate(${toSvg(pendingShot.x, pendingShot.y).cx} ${toSvg(pendingShot.x, pendingShot.y).cy})`}>
+                  <ShotMarker kind="penalty" side={current.side} outcome={insideFrame(pendingShot.x, pendingShot.y) ? "goal" : "missed"} />
+                  <circle r={10} className="pending-ring" />
+                </g>
+              )}
+            </g>
           </svg>
 
           <div className="field-row">
@@ -249,9 +273,9 @@ export function GoalPlacement({
             <ul className="tree-view goal-list">
               {shown.map((ev, i) => (
                 <li key={ev.id}>
-                  {i + 1}. {zoneLabel(ev.x, ev.y)}
+                  {i + 1}. {zoneLabel(shownX(ev.x), ev.y)}
                   {ev.outcome && ev.outcome !== "goal" && ` (${OUTCOME_LABELS[ev.outcome]})`}
-                  {keeperText(ev)}{" "}
+                  {keeperText(ev, shownX)}{" "}
                   <button type="button" className="link-button" onClick={() => remove(ev)}>
                     remover
                   </button>
@@ -280,9 +304,10 @@ function GoalBackground() {
   );
 }
 
-function keeperText(ev: GoalEvent) {
+// Side words follow the view on screen (mirrored in "Visão do goleiro").
+function keeperText(ev: GoalEvent, shownX: (x: number) => number) {
   const k = keeperPoint(ev);
-  return k ? `, goleiro foi: ${GK_SIDE_LABELS[gkSide(k.x)]}` : "";
+  return k ? `, goleiro foi: ${GK_SIDE_LABELS[gkSide(shownX(k.x))]}` : "";
 }
 
 // A shot, and for penalties the keeper with a dashed line to the ball.
