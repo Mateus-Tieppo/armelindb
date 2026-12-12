@@ -1,3 +1,5 @@
+-- Shared application-level request limits and refusal backoff for EA Pro Clubs API calls.
+
 create table public.ea_api_quota_state (
   id smallint primary key default 1 check (id = 1),
   utc_day date not null,
