@@ -18,7 +18,7 @@ import {
 // Goal heatmap: every point inside the frame spreads a small soft blob; the blobs add up, from see-through
 // (nothing) to dark blue (several spots close together). Exact spots are drawn on top. Hovering one of the six
 // zones (thirds x high/low, the words the match page uses) or a spot shows the numbers.
-//   mode "shots":  where the ball went. Misses (penalties outside the frame) are grey crosses.
+//   mode "shots":  where the ball went (goals and saves). Misses (outside the frame) are grey crosses.
 //   mode "keeper": where the keeper went on penalties (a save counts as the keeper at the ball).
 
 type Point = { x: number; y: number; ev: GoalEvent };
@@ -44,7 +44,7 @@ export function GoalHeatmap({
   const inFrame = points.filter((p) => insideFrame(p.x, p.y));
   const outside = points.filter((p) => !insideFrame(p.x, p.y));
   const top = GROUND_Y - GOAL_H;
-  const noun = mode === "keeper" ? "vez(es)" : events[0]?.kind === "penalty" ? "cobrança(s)" : "gol(s)";
+  const noun = mode === "keeper" ? "vez(es)" : events[0]?.kind === "penalty" ? "cobrança(s)" : "chute(s)";
 
   return (
     <svg className="heatmap-svg" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={label}>

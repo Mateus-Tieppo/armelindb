@@ -381,24 +381,26 @@ await test("merging two EA matches is refused", async () => {
 });
 
 // ---- goal placement
-await test("goal events: goals and penalties (with keeper position) are stored; invalid combinations are refused", async () => {
+await test("goal events: shots and penalties (with keeper position) are stored; invalid combinations are refused", async () => {
   await as(MEMBER, async (tx) => {
     const { id } = await one(tx, `select public.start_match('Placement FC') as id`);
     await tx.query(
       `insert into public.goal_events (match_id, kind, side, x, y, outcome, gk_x, gk_y) values
-        ($1, 'goal', 'for', 0.1, 0.2, null, null, null),
-        ($1, 'goal', 'against', 0.9, 0.9, null, null, null),
+        ($1, 'shot', 'for', 0.1, 0.2, 'goal', null, null),
+        ($1, 'shot', 'against', 1.1, 0.9, 'missed', null, null),
+        ($1, 'shot', 'against', 0.5, 0.3, 'saved', null, null),
         ($1, 'penalty', 'for', 0.05, 0.1, 'goal', 0.8, 0.3),
         ($1, 'penalty', 'against', 0.5, 1.2, 'missed', 0.2, 0.4)`,
       [id],
     );
-    assert.equal((await one(tx, `select count(*)::int as n from public.goal_events where match_id = $1`, [id])).n, 4);
-    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y) values ($1, 'penalty', 'for', 0.5, 0.5)`, [id], /penalty_has_outcome/);
-    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, outcome) values ($1, 'goal', 'for', 0.5, 0.5, 'saved')`, [id], /goal_has_no_penalty_fields/);
-    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, gk_x, gk_y) values ($1, 'goal', 'for', 0.5, 0.5, 0.2, 0.2)`, [id], /goal_has_no_penalty_fields/);
+    assert.equal((await one(tx, `select count(*)::int as n from public.goal_events where match_id = $1`, [id])).n, 5);
+    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y) values ($1, 'penalty', 'for', 0.5, 0.5)`, [id], /not-null|null value/);
+    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y) values ($1, 'shot', 'for', 0.5, 0.5)`, [id], /not-null|null value/);
+    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, outcome) values ($1, 'goal', 'for', 0.5, 0.5, 'goal')`, [id], /goal_events_kind_check/);
+    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, outcome, gk_x, gk_y) values ($1, 'shot', 'for', 0.5, 0.5, 'goal', 0.2, 0.2)`, [id], /keeper_only_on_penalties/);
     await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, outcome, gk_x) values ($1, 'penalty', 'for', 0.5, 0.5, 'goal', 0.2)`, [id], /gk_both_or_none/);
     await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, outcome, gk_x, gk_y) values ($1, 'penalty', 'for', 0.5, 0.5, 'goal', 3, 0.2)`, [id], /gk_in_range/);
-    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y) values ($1, 'goal', 'for', 2, 0.5)`, [id], /check constraint/);
+    await rejects(tx, `insert into public.goal_events (match_id, kind, side, x, y, outcome) values ($1, 'shot', 'for', 2, 0.5, 'missed')`, [id], /check constraint/);
   });
 });
 
@@ -411,13 +413,13 @@ await test("goal events: non-member cannot read or add", async () => {
 await test("merge moves goal events from the draft to the EA match", async () => {
   await as(MEMBER, async (tx) => {
     const draftId = await draft(tx, "Merge Events FC", T0 + 3 * 60);
-    await tx.query(`insert into public.goal_events (match_id, kind, side, x, y) values ($1, 'goal', 'for', 0.2, 0.3)`, [draftId]);
+    await tx.query(`insert into public.goal_events (match_id, kind, side, x, y, outcome) values ($1, 'shot', 'for', 0.2, 0.3, 'goal')`, [draftId]);
     const r = await importEa(tx, [eaMatch({ id: "g1", opp: "910", oppName: "Merge Events FC", gf: 1, ga: 0, ts: T0 })]);
     assert.equal(r.merged, 1); // same team: the draft itself receives EA data, events stay
     assert.equal((await one(tx, `select count(*)::int as n from public.goal_events where match_id = $1`, [draftId])).n, 1);
 
     const typo = await draft(tx, "Merge Evnts", T0 + 7200 + 60);
-    await tx.query(`insert into public.goal_events (match_id, kind, side, x, y) values ($1, 'goal', 'against', 0.7, 0.1)`, [typo]);
+    await tx.query(`insert into public.goal_events (match_id, kind, side, x, y, outcome) values ($1, 'shot', 'against', 0.7, 0.1, 'saved')`, [typo]);
     const r2 = await importEa(tx, [eaMatch({ id: "g2", opp: "910", oppName: "Merge Events FC", gf: 0, ga: 1, ts: T0 + 7200 })]);
     const kept = (await one(tx, `select public.merge_matches($1, $2) as id`, [r2.items[0].row_id, typo])).id;
     assert.equal((await one(tx, `select count(*)::int as n from public.goal_events where match_id = $1`, [kept])).n, 1);

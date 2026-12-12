@@ -76,8 +76,8 @@ Every match adds more data to that opponent's record.
 
 ### Placement data and heatmaps (built 2026-12-11)
 
-- **Free placement**: click anywhere on a drawn goal (no pitch: decided 2026-12-11, goals only, no shot origin,
-  no saves). We store normalized coordinates
+- **Free placement**: click anywhere on a drawn goal (no pitch: decided 2026-12-11, no shot origin). Every shot
+  can be marked, not only goals (2026-12-11, migration `20261211000700`). We store normalized coordinates
   (`x`, `y` in 0..1, allowing slightly outside the frame for misses).
 - Points from every match against the same team are combined into **heatmaps** on the team page and at the top of
   the match page: a smooth density map (each spot spreads a small soft blob; see-through = nothing, dark blue =
@@ -92,11 +92,14 @@ Every match adds more data to that opponent's record.
 |---|---|---|---|
 | Their penalty kick | goal | result (goal/saved/missed), where our keeper went | where their takers shoot |
 | Our penalty kick | goal | result, where their keeper went | their GK's habits, where we beat him |
-| Open-play goal **we scored** | goal | — | their GK's weak spots |
-| Open-play goal **we conceded** | goal | — | where they finish |
+| Open-play shot **by us** | goal | result (goal/saved/missed) | their GK's weak spots, where we shoot |
+| Open-play shot **by them** | goal | result | where they shoot and finish |
 
-- Stored in `goal_events` (`kind` goal/penalty, `side` for/against, `x`, `y`, `outcome`, `gk_x`, `gk_y`). Each click
-  is saved immediately on the match page; a penalty clicked outside the frame is recorded as missed.
+- Stored in `goal_events` (`kind` shot/penalty, `side` for/against, `x`, `y`, `outcome`, `gk_x`, `gk_y`). Each click
+  is saved immediately on the match page; a shot clicked outside the frame is recorded as missed. `outcome` is
+  required; the keeper position is penalties only.
+- Tabs "Chute nosso" / "Chute deles": tick "Goleiro defendeu" for a save; "Somar no placar" (ticked by default)
+  adds the shot to the score only when it is a goal. The +1 score buttons open the shot tab with it unticked.
 - The match page has one tab per event type, each with its own goal. Penalty entry (2026-12-11, replaces the
   left/center/right "dive" radios): tick "Goleiro defendeu" and click the shot (keeper = ball), or click the shot and
   then where the keeper went (drawn as a keeper icon; "Não sei" skips it). The heatmaps draw the keeper icons and
@@ -107,8 +110,8 @@ Every match adds more data to that opponent's record.
 ## Pages (v1 draft)
 
 - **Busca / Times**: search opponents by name; list of all opponents.
-- **Time (team page)**, `/times/[id]` (built 2026-12-11): record, shootouts, GK type count, tag counts, 4 goal
-  heatmaps (our goals, their goals, our penalties and their penalties, with where the keeper went), EA stats (humans per
+- **Time (team page)**, `/times/[id]` (built 2026-12-11): record, shootouts, GK type count, tag counts, 6 goal
+  heatmaps (our shots, their shots, our penalties and their penalties, and where the keeper went on each side's penalties), EA stats (humans per
   game, human GK, shots, pass and tackle accuracy, reds, quits, GK save types, their most frequent players),
   general team notes (`teams.notes`), all matches with tags/notes. Actions: rename, merge (`merge_teams()`;
   refused for two different EA clubs). The teams list search also matches old names.
