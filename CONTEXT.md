@@ -167,7 +167,7 @@ Optional image attachment of the post-match stats screen; later, AI could read t
 
 ## EA match import (built, 2026-12-10)
 
-The scheduled GitHub Actions workflow fetches recent matches from EA. Members can also run it from **Atualizar partidas do EA** in the match-linking window. The database function `import_ea_matches()` then:
+The GitHub Actions workflow fetches recent matches from EA only when a member starts it with **Atualizar partidas do EA** in the match-linking window. There is no scheduled EA polling. The database function `import_ea_matches()` then:
 
 - skips matches already imported (by EA `matchId`) and matches that don't involve our club;
 - finds the opponent by **EA club ID** first (follows in-game renames, and the old name becomes an alias), then by
@@ -181,7 +181,7 @@ per type with the current request. Our club ID (Armelin FC = **622407**) is the 
 
 The problem: EA creates nothing when a game starts. There's no per-game URL or ID. A match only appears in EA's
 list **after it ends** (`matchId` and `timestamp`). So notes taken during the game always exist before EA's record, and
-the two have to be merged afterwards. The scheduled and on-demand runs use the same merge rules.
+the two have to be merged afterwards. Every manually requested run uses the same merge rules.
 
 Assumption: **only one person logs a given game**, so there's no handling for two people editing the same game.
 

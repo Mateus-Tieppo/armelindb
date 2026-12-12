@@ -11,7 +11,7 @@ Checked on 2026-12-10 against live FC 27 data.
 - The match-linking window has an **Atualizar partidas do EA** button. It starts the existing import workflow and refreshes the page after the workflow completes.
 - It's unofficial and undocumented, so EA can change or remove it at any time. Manual entry stays available.
 - The workflow requests the default window (five matches per type). The community client documents up to ten with `maxResultCount`, with no pagination.
-- The existing scheduled importer uses ordinary JSON requests and reports failures. `/api/pro-clubs/matches` reads previously imported rows; the live routes under `/api/pro-clubs/clubs` read EA directly (below).
+- EA match imports run only when a member presses **Atualizar partidas do EA**; the workflow has no schedule and reports failures. `/api/pro-clubs/matches` reads previously imported rows; the live routes under `/api/pro-clubs/clubs` read EA directly (below).
 
 ## What one match contains
 
