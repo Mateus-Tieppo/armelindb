@@ -44,8 +44,9 @@ and fill it in (ask the team for the values; see [SETUP.md](SETUP.md)).
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Generates Next's route types, then runs `tsc` |
 | `npm run test:db` | Runs every migration in **PGlite** (Postgres in WASM) with Supabase stubs, then tests RLS, name matching, aliases and the EA import. No Supabase or Docker needed |
+| `npm run test:ea` | Tests the EA response parsers and the match event decoder |
 
-CI runs lint, typecheck, build and DB tests on every push and PR (`.github/workflows/ci.yml`).
+CI runs lint, typecheck, build, DB and EA parser tests on every push and PR (`.github/workflows/ci.yml`).
 
 ## Stack
 
@@ -79,6 +80,9 @@ src/
   lib/
     auth.ts                getSession(): anonymous / not_member / member
     ea.ts                  EA endpoint URLs and constants
+    eaClient.ts            the only code that calls EA live: throttle, cache, back-off
+    eaDatasets.ts          live EA datasets served by /api/pro-clubs/clubs (add new stats here)
+    eaParse.ts, eaEvents.ts  validate/normalize EA responses; decode match event counters
     tags.ts                GK type and the short tag list
     goal.ts                goal-frame coordinates shared by placement and heatmaps
     eaStats.ts             opponent stats computed from the stored raw EA matches
@@ -101,7 +105,8 @@ supabase/
 - **Cache Components:** anything that reads cookies or the session must render inside `<Suspense>`, or the build fails.
   The `(app)` layout already wraps every page in a member gate behind `<Suspense>`.
 - **EA data:** GitHub Actions imports matches on a schedule and on demand from the match page. The full raw match is
-  stored in `matches.ea_data`, so new stats can be extracted later without re-importing. See [EA_DATA.md](EA_DATA.md).
+  stored in `matches.ea_data`, so new stats can be extracted later without re-importing. Live club data (search,
+  stats, members, recent matches) is served to members by `/api/pro-clubs/clubs/...`. See [EA_DATA.md](EA_DATA.md).
 
 ## Working on it
 

@@ -42,6 +42,7 @@ async function rejects(tx, sql, params, pattern) {
   await tx.exec("rollback to savepoint expect_error");
 }
 const one = async (tx, sql, params) => (await tx.query(sql, params)).rows[0];
+const eaRequestId = (value) => `00000000-0000-0000-0000-${String(value).padStart(12, "0")}`;
 
 let passed = 0;
 async function test(name, fn) {
@@ -82,6 +83,106 @@ await test("non-member sees nothing and cannot write", async () => {
     assert.equal((await one(tx, `select public.is_member() as m`)).m, false);
     assert.equal((await tx.query(`select * from public.members`)).rows.length, 0);
     await rejects(tx, `insert into public.teams (name) values ('X')`, [], /row-level security/);
+  });
+});
+
+await test("EA quota: non-members cannot acquire upstream request slots", async () => {
+  await as(STRANGER, async (tx) => {
+    await rejects(
+      tx,
+      `select * from public.acquire_ea_api_request($1::uuid)`,
+      [eaRequestId(1)],
+      /Acesso negado/,
+    );
+    await rejects(tx, `select * from public.ea_api_requests`, [], /permission denied/);
+  });
+});
+
+await test("EA quota: enforces ten concurrent requests and releases slots", async () => {
+  await as(MEMBER, async (tx) => {
+    for (let i = 1; i <= 10; i++) {
+      const acquired = await one(tx, `select * from public.acquire_ea_api_request($1::uuid)`, [eaRequestId(i)]);
+      assert.equal(acquired.acquired, true);
+    }
+
+    const full = await one(tx, `select * from public.acquire_ea_api_request($1::uuid)`, [eaRequestId(11)]);
+    assert.equal(full.acquired, false);
+    assert.ok(full.retry_after_seconds > 0);
+
+    assert.equal((await one(tx, `select public.release_ea_api_request($1::uuid) as released`, [eaRequestId(1)])).released, true);
+    const afterRelease = await one(tx, `select * from public.acquire_ea_api_request($1::uuid)`, [eaRequestId(11)]);
+    assert.equal(afterRelease.acquired, true);
+  });
+});
+
+await test("EA quota: enforces the 30-request burst window", async () => {
+  await as(MEMBER, async (tx) => {
+    for (let i = 1; i <= 30; i++) {
+      const acquired = await one(tx, `select * from public.acquire_ea_api_request($1::uuid)`, [eaRequestId(i)]);
+      assert.equal(acquired.acquired, true);
+      assert.equal((await one(tx, `select public.release_ea_api_request($1::uuid) as released`, [eaRequestId(i)])).released, true);
+    }
+
+    const limited = await one(tx, `select * from public.acquire_ea_api_request($1::uuid)`, [eaRequestId(31)]);
+    assert.equal(limited.acquired, false);
+    assert.ok(limited.retry_after_seconds > 0 && limited.retry_after_seconds <= 10);
+  });
+});
+
+await test("EA quota: enforces the 120-request rolling minute window", async () => {
+  await db.exec("begin");
+  try {
+    await db.exec(`
+      update public.ea_api_quota_state
+      set utc_day = (pg_catalog.clock_timestamp() at time zone 'UTC')::date,
+          daily_count = 120, refusal_count = 0, blocked_until = null;
+      with tick as (select pg_catalog.clock_timestamp() as now)
+      insert into public.ea_api_requests (request_id, started_at, lease_expires_at, released_at)
+      select
+        lpad(to_hex(n), 32, '0')::uuid,
+        tick.now - (n % 6) * interval '10 seconds',
+        tick.now - (n % 6) * interval '10 seconds' + interval '30 seconds',
+        tick.now - (n % 6) * interval '10 seconds' + interval '1 second'
+      from generate_series(1, 120) as numbers(n), tick;
+      set local role authenticated;
+      select set_config('request.jwt.claim.sub', '${MEMBER}', true);
+    `);
+    const limited = await one(db, `select * from public.acquire_ea_api_request($1::uuid)`, [eaRequestId(121)]);
+    assert.equal(limited.acquired, false);
+    assert.ok(limited.retry_after_seconds > 0 && limited.retry_after_seconds <= 60);
+  } finally {
+    await db.exec("rollback");
+  }
+});
+
+await test("EA quota: enforces the 50,000-request UTC-day allowance", async () => {
+  await db.exec("begin");
+  try {
+    await db.exec(`
+      update public.ea_api_quota_state
+      set utc_day = (pg_catalog.clock_timestamp() at time zone 'UTC')::date,
+          daily_count = 50000, refusal_count = 0, blocked_until = null;
+      set local role authenticated;
+      select set_config('request.jwt.claim.sub', '${MEMBER}', true);
+    `);
+    const limited = await one(db, `select * from public.acquire_ea_api_request($1::uuid)`, [eaRequestId(1)]);
+    assert.equal(limited.acquired, false);
+    assert.ok(limited.retry_after_seconds > 0 && limited.retry_after_seconds <= 86400);
+  } finally {
+    await db.exec("rollback");
+  }
+});
+
+await test("EA quota: applies increasing shared backoff after refusals", async () => {
+  await as(MEMBER, async (tx) => {
+    const first = await one(tx, `select public.record_ea_api_refusal(0) as seconds`);
+    const second = await one(tx, `select public.record_ea_api_refusal(0) as seconds`);
+    assert.ok(first.seconds >= 60);
+    assert.ok(second.seconds >= 120);
+
+    const blocked = await one(tx, `select * from public.acquire_ea_api_request($1::uuid)`, [eaRequestId(1)]);
+    assert.equal(blocked.acquired, false);
+    assert.ok(blocked.retry_after_seconds >= 120);
   });
 });
 
