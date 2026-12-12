@@ -32,3 +32,4 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_placeholder
           NEXT_PUBLIC_EA_CLUB_ID: "1"
       - run: npm run test:db
+      - run: npm run test:ea

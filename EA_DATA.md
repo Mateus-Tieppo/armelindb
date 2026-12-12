@@ -11,7 +11,7 @@ Checked on 2026-12-10 against live FC 27 data.
 - The match-linking window has an **Atualizar partidas do EA** button. It starts the existing import workflow and refreshes the page after the workflow completes.
 - It's unofficial and undocumented, so EA can change or remove it at any time. Manual entry stays available.
 - The workflow requests the default window (five matches per type). The community client documents up to ten with `maxResultCount`, with no pagination.
-- The existing scheduled importer uses ordinary JSON requests and reports failures. The statistics API below reads previously imported rows.
+- EA match imports run only when a member presses **Atualizar partidas do EA**; the workflow has no schedule and reports failures. `/api/pro-clubs/matches` reads previously imported rows; the live routes under `/api/pro-clubs/clubs` read EA directly (below).
 
 ## What one match contains
 
@@ -76,9 +76,74 @@ minute per member, per running instance. Serverless instances have independent l
 `Retry-After` with `429` responses. Responses are private and excluded from browser/CDN caches. Membership is checked
 before the server cache is used, and Supabase reads use the signed-in member's session and existing RLS.
 
-The current data source is Supabase. The route has no transport to EA. The
-[community Python client's endpoint reference](https://1erkandogan.github.io/fc27-clubs-api/endpoints/)
-documents the club leaderboards, club details, overall stats, club members, member careers, and playoff achievements.
-Those datasets require their own permitted feed. The client's default HTTP transport imitates a browser to get past
-EA's edge filtering, so it is not a data source for this route. An EA-authorized feed could be imported into Supabase
-without changing how the browser authenticates or accesses the website API.
+`/api/pro-clubs/matches` reads only Supabase. Live data comes from the routes below.
+
+## Live EA API (`/api/pro-clubs/clubs/...`)
+
+Same-origin, members only (same session check as above), with a local cap of 20 requests per minute per member
+per live route and Vercel instance. The browser only talks to these routes; the server talks to EA. Any club ID
+works, so opponents can be scouted too.
+
+Outbound EA traffic is additionally governed by a shared Supabase-backed quota gate, so Vercel instances share
+the approved application allowance: 120 requests per minute, a burst of 30 per 10 seconds, at most 10 concurrent
+requests, and 50,000 requests per UTC day. The gate is member-checked through RPC functions; its tables have RLS
+enabled and are not directly accessible through the Supabase API.
+
+| Route | EA endpoint | Server cache |
+|---|---|---|
+| `GET /api/pro-clubs/clubs?name=<2-32 chars>&scope=all_time\|current_season` | `allTimeLeaderboard/search`, `currentSeasonLeaderboard/search` | 10 min |
+| `GET /api/pro-clubs/clubs/<clubId>/info` | `clubs/info` | 1 h |
+| `GET /api/pro-clubs/clubs/<clubId>/stats` | `clubs/overallStats` | 5 min |
+| `GET /api/pro-clubs/clubs/<clubId>/members` | `members/stats` (current season) | 10 min |
+| `GET /api/pro-clubs/clubs/<clubId>/career` | `members/career/stats` (totals at the club) | 30 min |
+| `GET /api/pro-clubs/clubs/<clubId>/matches?type=league\|playoff\|friendly&events=0\|1` | `clubs/matches` (10 most recent, every human player of both clubs) | 2 min |
+| `GET /api/pro-clubs/clubs/<clubId>/playoff-achievements` | `club/playoffAchievements` | 6 h |
+
+Responses: `{source: "ea_live", dataset, clubId, fetchedAt, stale, data}`. Numbers are numbers (EA sends text),
+missing or malformed fields are `null`, and crests are returned as ids (`teamId`, `crestAssetId`,
+`customCrest`), not EA image URLs. `events=1` adds about 90 stats per player decoded from
+`match_event_aggregate_*` (passes by direction and length, possession won/lost per third, fouls, ...).
+`stats.recentForm` is EA's own last-10 list and can miss matches; use `matches` for history.
+
+| Status | `error` | Meaning |
+|---|---|---|
+| 400 | `invalid_query`, `invalid_club_id` | Unknown query parameter or bad value |
+| 404 | `club_not_found`, `unknown_dataset` | EA answers an unknown club ID with a 500. `clubs/info` names the error (`CLUBS_ERR_INVALID_CLUB_ID`), so `info` gives 404; the other endpoints send a generic error page, so they give 502 `ea_unreachable` |
+| 503 | `ea_refused` | EA answered 403/429. Shared exponential backoff honors `Retry-After` |
+| 503 | `ea_busy` | The shared EA quota or bounded local queue is full |
+| 503 | `ea_quota_unavailable` | The shared quota could not be checked; no request is sent to EA |
+| 504 | `ea_timeout` | EA took more than 8 seconds |
+| 502 | `ea_unreachable`, `ea_bad_response` | Network error, 5xx, non-JSON (often a block page) or an unexpected shape |
+
+Errors from EA carry `Retry-After`. When EA fails but an earlier answer (up to 6 hours old) is cached, that answer
+is returned with `stale: true` instead.
+
+### How it talks to EA (`src/lib/eaClient.ts`)
+
+- Read-only GETs use the browser-compatible headers required by the supported community client, under EA's
+  approval for this integration. No EA account credentials or cookies are sent.
+- Identical concurrent requests share one call per Vercel instance. Response caches and in-flight request
+  deduplication are instance-local; the Supabase quota gate is shared across instances and enforces the approved
+  application-level rate, burst, concurrency, and daily limits.
+- Every dataset is cached for at least 2 minutes (the minimum approved is 60 seconds). On 403/429, the client
+  honors `Retry-After`, records a shared exponential backoff, and stops sending EA requests until it expires.
+  If the shared quota service is unavailable, the client fails closed without contacting EA.
+- Validation and normalization: `src/lib/eaParse.ts`, tested by `npm run test:ea`. A wrong overall shape is
+  rejected (EA probably changed the endpoint); a bad single field becomes `null`.
+
+### Adding a statistic
+
+Add an entry to `CLUB_DATASETS` in `src/lib/eaDatasets.ts` (endpoint, club parameter, cache time, accepted
+query) and a parser in `src/lib/eaParse.ts` with a test in `scripts/test-ea.mjs`.
+
+### Relation to fc27-clubs-api
+
+The [fc27-clubs-api](https://github.com/1erkandogan/fc27-clubs-api) Python client (MIT) documents these
+endpoints; its endpoint map, field meanings, match-result rule and event-id table are ported to TypeScript here
+(`eaParse.ts`, `eaEvents.ts`) rather than running Python next to Next.js. The browser-compatible request headers
+documented by that client are used under the approval text shared for this integration. `eaClient.ts` adds the
+shared application quota, caching, timeouts, response validation, and backoff; it stops on EA refusals rather than
+trying alternate routes or bypassing the quota.
+
+The endpoints are unofficial and undocumented: EA can change or remove them, and its terms govern automated
+access. Keep the traffic low (the caches above) and treat EA data as best effort.

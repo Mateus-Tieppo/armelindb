@@ -11,7 +11,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR">
-      <body className="desktop">{children}</body>
+      <body className="desktop">
+        {children}
+        <footer className="ea-disclaimer">
+          Plataforma não oficial de estatísticas do EA SPORTS FC Pro Clubs. Não afiliada à Electronic Arts nem endossada por ela.
+        </footer>
+      </body>
     </html>
   );
 }

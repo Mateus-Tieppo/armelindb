@@ -1,52 +1,22 @@
 import type { NextRequest } from "next/server";
-import { getSession } from "@/lib/auth";
+import { createRateLimiter, json, requireMember } from "@/lib/apiRoute";
 import { parseMatchQuery, playerMatchStats } from "@/lib/proClubs";
-import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
 const FIELDS = "id, ea_match_id, ea_match_type, played_at, goals_for, goals_against, result, teams(name, ea_club_id)";
 const CACHE_TTL = 30_000;
 const MAX_CACHE_ENTRIES = 128;
-const RATE_WINDOW = 60_000;
-const REQUESTS_PER_MINUTE = 30;
-const MAX_RATE_ENTRIES = 256;
 const QUERY_TIMEOUT = 5_000;
 
 const cache = new Map<string, { expiresAt: number; data: unknown }>();
-const rates = new Map<string, { expiresAt: number; count: number }>();
-
-function retryAfter(email: string, now: number) {
-  const rate = rates.get(email);
-  if (rate && rate.expiresAt > now) {
-    if (rate.count >= REQUESTS_PER_MINUTE) return Math.ceil((rate.expiresAt - now) / 1000);
-    rate.count++;
-    return 0;
-  }
-  if (rates.size >= MAX_RATE_ENTRIES) {
-    for (const [key, entry] of rates) {
-      if (entry.expiresAt <= now) rates.delete(key);
-    }
-    if (rates.size >= MAX_RATE_ENTRIES) return RATE_WINDOW / 1000;
-  }
-  rates.set(email, { expiresAt: now + RATE_WINDOW, count: 1 });
-  return 0;
-}
-
-function json(body: unknown, status = 200, headers: HeadersInit = {}) {
-  return Response.json(body, { status, headers: { "Cache-Control": "private, no-store", ...headers } });
-}
+const limit = createRateLimiter(30);
 
 export async function GET(request: NextRequest) {
-  if (!getSupabaseEnv()) return json({ error: "stats_unavailable" }, 503);
-
   try {
-    const session = await getSession();
-    if (session.status === "anonymous") return json({ error: "authentication_required" }, 401);
-    if (session.status !== "member") return json({ error: "membership_required" }, 403);
+    const denied = await requireMember(limit);
+    if (denied) return denied;
 
     const now = Date.now();
-    const waitSeconds = retryAfter(session.email, now);
-    if (waitSeconds) return json({ error: "rate_limited" }, 429, { "Retry-After": String(waitSeconds) });
 
     const query = parseMatchQuery(request.nextUrl.searchParams);
     if (!query) return json({ error: "invalid_query" }, 400);
