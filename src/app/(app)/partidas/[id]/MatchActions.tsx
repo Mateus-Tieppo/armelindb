@@ -24,8 +24,12 @@ export function RefreshEaButton() {
           setMessage("A importação imediata ainda não foi configurada. A lista mostra o que já foi importado.");
           return;
         }
-        if (result.status !== "started") {
+        if (result.status === "forbidden") {
           setMessage("Não foi possível iniciar a importação do EA.");
+          return;
+        }
+        if (result.status === "failed") {
+          setMessage(`Falha ao iniciar a importação: ${result.reason}`);
           return;
         }
 
@@ -37,6 +41,10 @@ export function RefreshEaButton() {
             setMessage(status === "success"
               ? "Consulta concluída. Se a partida já estiver disponível no EA, confira a lista abaixo."
               : "A importação encontrou um erro. A lista inclui as partidas que já chegaram.");
+            return;
+          }
+          if (status === "unavailable") {
+            setMessage("Não foi possível consultar o status da importação. Atualize a página em instantes.");
             return;
           }
         }

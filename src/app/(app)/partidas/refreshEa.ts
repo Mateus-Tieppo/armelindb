@@ -9,8 +9,12 @@ export async function startEaRefresh() {
   try {
     if ((await getSession()).status !== "member") return { status: "forbidden" as const };
     return { status: "started" as const, runId: await requestEaImport() };
-  } catch {
-    return { status: "failed" as const };
+  } catch (error) {
+    console.error("EA import workflow could not be started", error);
+    return {
+      status: "failed" as const,
+      reason: error instanceof Error ? error.message : "Unexpected error",
+    };
   }
 }
 
@@ -19,7 +23,8 @@ export async function checkEaRefresh(runId: number) {
   try {
     if ((await getSession()).status !== "member") return "failed";
     return await eaImportStatus(runId);
-  } catch {
+  } catch (error) {
+    console.error("EA import workflow status could not be checked", error);
     return "unavailable";
   }
 }
