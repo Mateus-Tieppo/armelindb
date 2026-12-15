@@ -141,6 +141,10 @@ Every match adds more data to that opponent's record.
 
 ### AI replay analysis (phase 2, right after v1)
 
+**Update (2026-12-15):** the video stays on the member's PC and is processed there. Recordings are 4 to 8 GB, and
+the model must be free and local (Ollama). Step one is the goal timeline in [tools/replay](tools/replay/README.md).
+The Drive + GitHub Actions flow below is the earlier plan.
+
 Goal: have AI read the game from a full-match recording (passing, midfield, build-up, pressing) and
 produce a **rough heatmap** of where the opponent plays. The video is **not kept**.
 
