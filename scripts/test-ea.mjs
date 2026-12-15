@@ -3,8 +3,9 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EA_REQUEST_HEADERS } from "../src/lib/ea.ts";
+import { EA_MATCH_TYPES, EA_REQUEST_HEADERS } from "../src/lib/ea.ts";
 import { decodeEvents, parseEventAggregates } from "../src/lib/eaEvents.ts";
+import { fetchEaMatchDatasets } from "../src/lib/eaMatchDatasets.ts";
 import {
   parseClubInfo, parseClubMatches, parseClubSearch, parseClubStats, parseMemberCareer, parseMemberStats,
   parsePlayoffAchievements,
@@ -17,6 +18,16 @@ test("EA request headers match the approved compatibility set", () => {
   assert.equal(EA_REQUEST_HEADERS.Accept, "application/json");
   assert.equal(EA_REQUEST_HEADERS["Sec-Fetch-Site"], "same-origin");
   assert.match(EA_REQUEST_HEADERS["User-Agent"], /^Mozilla\/5\.0/);
+});
+
+test("EA match refresh stops after a refusal instead of escalating it across types", async () => {
+  const calls = [];
+  const datasets = await fetchEaMatchDatasets(EA_MATCH_TYPES, async (type) => {
+    calls.push(type);
+    return { ok: false, error: "ea_refused", retryAfterSeconds: 60, status: 403 };
+  });
+  assert.deepEqual(calls, ["leagueMatch"]);
+  assert.equal(datasets[0].failure.status, 403);
 });
 
 test("club search: coerces numbers, keeps crest ids, drops broken rows", () => {

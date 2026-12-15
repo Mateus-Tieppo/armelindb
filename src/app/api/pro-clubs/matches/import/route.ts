@@ -2,15 +2,14 @@ import type { NextRequest } from "next/server";
 import { createRateLimiter, json, requireMember } from "@/lib/apiRoute";
 import { EA_MATCH_TYPES, getEaClubId } from "@/lib/ea";
 import { eaGet } from "@/lib/eaClient";
-import type { EaRefreshFailure, EaRefreshSummary } from "@/lib/eaRefreshTypes";
+import { fetchEaMatchDatasets } from "@/lib/eaMatchDatasets";
+import type { EaRefreshSummary } from "@/lib/eaRefreshTypes";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const limit = createRateLimiter(3);
-
-type Json = string | number | boolean | null | Json[] | { [key: string]: Json | undefined };
 
 export async function POST(request: NextRequest) {
   if (!getSupabaseEnv()) return json({ error: "integration_unavailable" }, 503);
@@ -23,22 +22,10 @@ export async function POST(request: NextRequest) {
     const clubId = getEaClubId();
     if (!clubId) return json({ error: "integration_unavailable" }, 503);
 
-    const datasets = await Promise.all(EA_MATCH_TYPES.map(async ({ type }) => {
-      const result = await eaGet("clubs/matches", { clubIds: clubId, matchType: type }, 2 * 60_000);
-      if (!result.ok) {
-        return {
-          type, matches: null, stale: false,
-          failure: { type, error: result.error, retryAfterSeconds: result.retryAfterSeconds } satisfies EaRefreshFailure,
-        };
-      }
-      if (!Array.isArray(result.data) || !result.data.every(isJsonObject)) {
-        return {
-          type, matches: null, stale: false,
-          failure: { type, error: "ea_bad_response", retryAfterSeconds: 0 } satisfies EaRefreshFailure,
-        };
-      }
-      return { type, matches: result.data, stale: result.stale, failure: null };
-    }));
+    const datasets = await fetchEaMatchDatasets(
+      EA_MATCH_TYPES,
+      (type) => eaGet("clubs/matches", { clubIds: clubId, matchType: type }, 2 * 60_000),
+    );
 
     const failures = datasets.flatMap((dataset) => dataset.failure ? [dataset.failure] : []);
     const staleTypes = datasets.filter((dataset) => dataset.stale).map((dataset) => dataset.type);
@@ -77,18 +64,6 @@ function isSameOrigin(request: NextRequest) {
   } catch {
     return false;
   }
-}
-
-function isJson(value: unknown): value is Json {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return true;
-  if (typeof value === "number") return Number.isFinite(value);
-  if (Array.isArray(value)) return value.every(isJson);
-  if (typeof value === "object") return Object.values(value).every(isJson);
-  return false;
-}
-
-function isJsonObject(value: unknown): value is { [key: string]: Json | undefined } {
-  return value !== null && typeof value === "object" && !Array.isArray(value) && isJson(value);
 }
 
 function isImportSummary(value: unknown): value is EaRefreshSummary {

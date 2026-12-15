@@ -102,7 +102,11 @@ function formatFailures(failures: EaRefreshFailure[]) {
   return failures.map((failure) => {
     const label = matchTypeLabels[failure.type] ?? failure.type;
     const reason = failureMessages[failure.error] ?? failure.error;
-    return `${label}: ${reason}${failure.retryAfterSeconds ? ` (${failure.retryAfterSeconds}s)` : ""}`;
+    const details = [
+      failure.status ? `HTTP ${failure.status}` : "",
+      failure.retryAfterSeconds ? `aguarde ${failure.retryAfterSeconds}s` : "",
+    ].filter(Boolean);
+    return `${label}: ${reason}${details.length ? ` (${details.join("; ")})` : ""}`;
   }).join("; ");
 }
 
@@ -134,7 +138,8 @@ function isEaRefreshFailures(value: unknown): value is EaRefreshFailure[] {
     const failure = item as Record<string, unknown>;
     return typeof failure.type === "string" && typeof failure.error === "string" &&
       errors.includes(failure.error) && typeof failure.retryAfterSeconds === "number" &&
-      Number.isInteger(failure.retryAfterSeconds);
+      Number.isInteger(failure.retryAfterSeconds) &&
+      (failure.status === undefined || failure.status === 403 || failure.status === 429);
   });
 }
 

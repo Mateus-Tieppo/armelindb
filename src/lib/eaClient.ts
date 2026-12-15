@@ -31,7 +31,7 @@ export type EaFailure =
 
 export type EaResult =
   | { ok: true; data: unknown; fetchedAt: number; stale: boolean }
-  | { ok: false; error: EaFailure; retryAfterSeconds: number };
+  | { ok: false; error: EaFailure; retryAfterSeconds: number; status?: 403 | 429 };
 
 type Entry = { data: unknown; fetchedAt: number; freshUntil: number };
 
@@ -39,6 +39,7 @@ const cache = new Map<string, Entry>();
 const failures = new Map<string, { until: number; code: EaFailure }>(); // per-request cooldown after a failure
 const inFlight = new Map<string, Promise<EaResult>>();
 let refusedUntil = 0;
+let refusedStatus: 403 | 429 | undefined;
 let refusalFailures = 0;
 let active = 0;
 const queue: Array<() => void> = [];
@@ -46,7 +47,7 @@ const queue: Array<() => void> = [];
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
 class EaError extends Error {
-  constructor(readonly code: EaFailure, readonly retryAfterSeconds = 0) {
+  constructor(readonly code: EaFailure, readonly retryAfterSeconds = 0, readonly status?: 403 | 429) {
     super(code);
   }
 }
@@ -61,7 +62,9 @@ export function eaGet(endpoint: string, params: Record<string, string>, ttlMs: n
 
   if (entry && entry.freshUntil > now) return Promise.resolve(hit(entry, false));
   // Within a cooldown, answer from what we have instead of asking EA again.
-  if (refusedUntil > now) return Promise.resolve(stale(url, now) ?? fail("ea_refused", refusedUntil - now));
+  if (refusedUntil > now) {
+    return Promise.resolve(stale(url, now) ?? fail("ea_refused", refusedUntil - now, refusedStatus));
+  }
   const failure = failures.get(url);
   if (failure && failure.until > now) {
     return Promise.resolve((failure.code === "ea_not_found" ? null : stale(url, now)) ?? fail(failure.code, failure.until - now));
@@ -98,7 +101,7 @@ async function refresh(url: string, ttlMs: number): Promise<EaResult> {
     if (failure.code === "ea_not_found") return fail(failure.code, NOT_FOUND_COOLDOWN_MS);
     const retryMs = failure.code === "ea_refused" ? refusedUntil - now
       : failure.code === "ea_busy" ? Math.max(1_000, failure.retryAfterSeconds * 1000) : ERROR_COOLDOWN_MS;
-    return stale(url, now) ?? fail(failure.code, retryMs);
+    return stale(url, now) ?? fail(failure.code, retryMs, failure.status);
   }
 }
 
@@ -182,7 +185,7 @@ async function request(url: string, client: SupabaseClient): Promise<unknown> {
   if (response.status === 403 || response.status === 429) {
     const retryAfter = parseRetryAfter(response.headers.get("retry-after"));
     void response.body?.cancel();
-    throw new EaError("ea_refused", await recordRefusal(client, retryAfter));
+    throw new EaError("ea_refused", await recordRefusal(client, retryAfter, response.status), response.status);
   }
   if (!response.ok) {
     // An unknown club ID gets a 500 whose short text body names the error (clubs/info does this; other
@@ -223,12 +226,13 @@ function parseRetryAfter(value: string | null) {
     : 0;
 }
 
-async function recordRefusal(client: SupabaseClient, retryAfterSeconds: number) {
+async function recordRefusal(client: SupabaseClient, retryAfterSeconds: number, status: 403 | 429) {
   const fallbackSeconds = Math.ceil(Math.min(
     MAX_REFUSED_COOLDOWN_MS,
     REFUSED_BASE_COOLDOWN_MS * 2 ** Math.min(refusalFailures, 11),
   ) / 1000);
   refusalFailures = Math.min(refusalFailures + 1, 12);
+  refusedStatus = status;
   let retrySeconds = Math.max(fallbackSeconds, retryAfterSeconds);
 
   try {
@@ -258,6 +262,7 @@ async function clearRefusal(client: SupabaseClient) {
       console.error("EA refusal backoff reset failed", error.message);
     } else if (data === true) {
       refusedUntil = 0;
+      refusedStatus = undefined;
       refusalFailures = 0;
     } else if (data !== false) {
       console.error("EA refusal backoff reset returned an unexpected response");
@@ -290,6 +295,6 @@ function stale(url: string, now: number): EaResult | null {
   return entry && now - entry.fetchedAt < STALE_FOR_MS ? hit(entry, true) : null;
 }
 
-function fail(error: EaFailure, retryMs: number): EaResult {
-  return { ok: false, error, retryAfterSeconds: Math.max(1, Math.ceil(retryMs / 1000)) };
+function fail(error: EaFailure, retryMs: number, status?: 403 | 429): EaResult {
+  return { ok: false, error, retryAfterSeconds: Math.max(1, Math.ceil(retryMs / 1000)), status };
 }
