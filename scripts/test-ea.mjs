@@ -6,6 +6,9 @@ import { test } from "node:test";
 import { EA_REQUEST_HEADERS } from "../src/lib/ea.ts";
 import { decodeEvents, parseEventAggregates } from "../src/lib/eaEvents.ts";
 import {
+  findDispatchedEaWorkflowRun, parseEaWorkflowRuns, readEaGitHubResponse,
+} from "../src/lib/eaWorkflowRuns.ts";
+import {
   parseClubInfo, parseClubMatches, parseClubSearch, parseClubStats, parseMemberCareer, parseMemberStats,
   parsePlayoffAchievements,
 } from "../src/lib/eaParse.ts";
@@ -17,6 +20,39 @@ test("EA request headers match the approved compatibility set", () => {
   assert.equal(EA_REQUEST_HEADERS.Accept, "application/json");
   assert.equal(EA_REQUEST_HEADERS["Sec-Fetch-Site"], "same-origin");
   assert.match(EA_REQUEST_HEADERS["User-Agent"], /^Mozilla\/5\.0/);
+});
+
+test("GitHub workflow_dispatch accepts its empty 204 response", async () => {
+  assert.equal(await readEaGitHubResponse(new Response(null, { status: 204 })), null);
+});
+
+test("manual import locates the new run instead of expecting a dispatch response ID", () => {
+  const runs = parseEaWorkflowRuns({
+    workflow_runs: [
+      {
+        id: 125,
+        path: ".github/workflows/ea-import.yml@refs/heads/main",
+        status: "queued",
+        conclusion: null,
+        created_at: "2026-12-15T03:30:00Z",
+        event: "workflow_dispatch",
+      },
+      {
+        id: 124,
+        path: ".github/workflows/ci.yml@refs/heads/main",
+        status: "completed",
+        conclusion: "success",
+        created_at: "2026-12-15T03:29:00Z",
+        event: "push",
+      },
+    ],
+  });
+  assert.equal(
+    findDispatchedEaWorkflowRun(runs, 123, ".github/workflows/ea-import.yml")?.id,
+    125,
+  );
+  assert.equal(findDispatchedEaWorkflowRun(runs, 125, ".github/workflows/ea-import.yml"), null);
+  assert.throws(() => parseEaWorkflowRuns({ workflow_runs: [null] }), /invalid workflow run/);
 });
 
 test("club search: coerces numbers, keeps crest ids, drops broken rows", () => {
