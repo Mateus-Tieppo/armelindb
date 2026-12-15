@@ -16,7 +16,7 @@ Checked on 2026-12-10 against live FC 27 data.
 
 ## What one match contains
 
-`matchId` (unique, used to skip duplicates), `timestamp` (unix seconds, the **kickoff**), then for **each of the two clubs**:
+`matchId` (unique, used to skip duplicates), `timestamp` (unix seconds, when the match **ended**: checked on 2026-12-15 against 5 recordings), then for **each of the two clubs**:
 
 ### Club line (`clubs.<clubId>`)
 | Field | Meaning |

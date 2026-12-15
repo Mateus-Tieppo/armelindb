@@ -51,7 +51,8 @@ async function MatchView({ params }: Pick<PageProps<"/partidas/[id]">, "params">
 
   const status = [
     linked ? `EA: ${EA_MATCH_TYPE_LABELS[match.ea_match_type ?? ""] ?? "vinculada"}` : match.status === "draft" ? "Rascunho" : "Sem dados do EA",
-    `Início: ${formatDateTime(match.started_at ?? match.played_at)}`,
+    // EA only tells when a match ended; started_at exists when someone opened the form.
+    match.started_at ? `Início: ${formatDateTime(match.started_at)}` : `${linked ? "Fim" : "Data"}: ${formatDateTime(match.played_at)}`,
     <Link key="team" href={`/times/${match.team_id}`}>
       Página do {teamName}
     </Link>,
