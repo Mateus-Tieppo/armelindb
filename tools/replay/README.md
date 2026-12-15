@@ -34,7 +34,7 @@ These limits are a starting point, not something measured. Change them in `facts
 questions, twice. Answers that repeat are added as "Palpite da IA, sem conferência". **Its accuracy hasn't been measured
 yet**, so it is off by default.
 
-Wording by a model was tried and dropped (2026-12-15): in 8 real answers on a GTX 1660 Super, `qwen2.5:7b` always added
+Wording by a model was tried and dropped (2026-12-15): in 7 real answers on a GTX 1660 Super, `qwen2.5:7b` always added
 something false, such as "dois gols nos minutos extras" when one was at 68'.
 
 ## Timeline only

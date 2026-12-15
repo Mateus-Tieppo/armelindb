@@ -1,4 +1,4 @@
-// Turns the timeline and EA's numbers into short sentences. Code writes them, not a model: in 8 real answers, qwen2.5:7b
+// Turns the timeline and EA's numbers into short sentences. Code writes them, not a model: in 7 real answers, qwen2.5:7b
 // always added something false ("dominou a posse", "gols nos acréscimos" for a goal at 68').
 import { matchSides } from "../../src/lib/eaStats.ts";
 import { formatClock, minuteLabel } from "./timeline.mjs";
