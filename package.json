@@ -10,7 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test:db": "node supabase/tests/run.mjs",
     "test:ea": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/test-ea.mjs",
-    "test:replay": "node --test scripts/test-replay.mjs"
+    "test:replay": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/test-replay.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

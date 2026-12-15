@@ -5,7 +5,8 @@ Answered items move into [CONTEXT.md](CONTEXT.md).
 ## Open
 
 1. **Replay AI model**: back on (2026-12-15). Order: EA stats on the pages (done), goal timeline read from the
-   recording (`tools/replay`, no AI), then a written report by a local model. Free/local options
+   recording (`tools/replay`, no AI), then a draft report written by code
+   (`tools/replay/report.mjs`). Open: is a local vision model good enough to describe the goals? Free/local options
    first (e.g. a vision model run locally with Ollama on frames from ffmpeg), paid APIs only if the team agrees.
 
 ## Blocked on setup (you)
