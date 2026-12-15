@@ -31,5 +31,6 @@ add the keep-alive secrets, and import the repo in Vercel.
 - Hosting: no notebook, no Render. Vercel + Supabase + GitHub Actions.
 - Automatic EA retrieval: not built yet (see CONTEXT.md, "Plan: automatic EA retrieval").
 - Login: Supabase e-mail + password, not Discord.
-- EA match `timestamp` = kickoff. Draft ↔ EA time window: about 10 min before to 25 min after kickoff.
+- EA match `timestamp` = end of the match (corrected 2026-12-15; it was taken for the kickoff). Draft ↔ EA time
+  window: 35 min before to 5 min after it.
 - Only one person logs a given game, so there's no handling for two people editing the same game.

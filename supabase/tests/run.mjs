@@ -278,7 +278,7 @@ await test("EA import: attaches to a team typed in by hand with the same name", 
 });
 
 // ---- drafts and merging with EA data
-const T0 = 1796800000; // an EA kickoff (unix seconds)
+const T0 = 1796800000; // an EA match timestamp: when the match ended (unix seconds)
 const importEa = async (tx, matches) =>
   (await one(tx, `select public.import_ea_matches($1::jsonb, $2) as r`, [JSON.stringify(matches), OUR])).r;
 async function draft(tx, teamName, startedAtUnix, extra = {}) {
@@ -305,7 +305,7 @@ await test("start_match creates a draft without score that doesn't count in the 
 
 await test("EA import fills in the draft of the same opponent (notes kept, EA score, EA club ID attached)", async () => {
   await as(MEMBER, async (tx) => {
-    const id = await draft(tx, "Bodao EC", T0 + 5 * 60, { notes: "GK fraco no canto baixo", tags: ["gk_weak.low_corners"] });
+    const id = await draft(tx, "Bodao EC", T0 - 16 * 60, { notes: "GK fraco no canto baixo", tags: ["gk_weak.low_corners"] });
     const r = await importEa(tx, [eaMatch({ id: "d1", opp: "900", oppName: "Bodao EC", gf: 0, ga: 3, ts: T0 })]);
     assert.deepEqual([r.merged, r.imported], [1, 0]);
     assert.equal(r.items[0].row_id, id);
@@ -318,8 +318,8 @@ await test("EA import fills in the draft of the same opponent (notes kept, EA sc
 
 await test("same opponent twice in a row: drafts and EA matches are paired in time order", async () => {
   await as(MEMBER, async (tx) => {
-    const first = await draft(tx, "Twice FC", T0 + 2 * 60, { notes: "primeiro" });
-    const second = await draft(tx, "Twice FC", T0 + 22 * 60, { notes: "segundo" });
+    const first = await draft(tx, "Twice FC", T0 - 17 * 60, { notes: "primeiro" });
+    const second = await draft(tx, "Twice FC", T0 + 3 * 60, { notes: "segundo" });
     // Pasted newest-first, like EA returns them.
     await importEa(tx, [
       eaMatch({ id: "w2", opp: "901", oppName: "Twice FC", gf: 0, ga: 3, ts: T0 + 20 * 60 }),
@@ -333,16 +333,31 @@ await test("same opponent twice in a row: drafts and EA matches are paired in ti
 
 await test("draft outside the time window is not merged", async () => {
   await as(MEMBER, async (tx) => {
-    const id = await draft(tx, "Late FC", T0 + 60 * 60);
+    const early = await draft(tx, "Late FC", T0 - 36 * 60);
+    const late = await draft(tx, "Late FC", T0 + 6 * 60);
     const r = await importEa(tx, [eaMatch({ id: "l1", opp: "902", oppName: "Late FC", gf: 1, ga: 0, ts: T0 })]);
     assert.deepEqual([r.merged, r.imported], [0, 1]);
-    assert.equal((await one(tx, `select ea_match_id from public.matches where id = $1`, [id])).ea_match_id, null);
+    for (const id of [early, late]) {
+      assert.equal((await one(tx, `select ea_match_id from public.matches where id = $1`, [id])).ea_match_id, null);
+    }
+  });
+});
+
+await test("draft opened during matchmaking or right after the final whistle is merged", async () => {
+  await as(MEMBER, async (tx) => {
+    await draft(tx, "Early Bird FC", T0 - 34 * 60);
+    await draft(tx, "After Whistle FC", T0 + 4 * 60);
+    const r = await importEa(tx, [
+      eaMatch({ id: "m1", opp: "920", oppName: "Early Bird FC", gf: 1, ga: 0, ts: T0 }),
+      eaMatch({ id: "m2", opp: "921", oppName: "After Whistle FC", gf: 1, ga: 0, ts: T0 }),
+    ]);
+    assert.deepEqual([r.merged, r.imported], [2, 0]);
   });
 });
 
 await test("typed score that differs from EA: EA wins and the old score is reported", async () => {
   await as(MEMBER, async (tx) => {
-    const id = await draft(tx, "Score FC", T0 + 3 * 60, { gf: 2, ga: 2 });
+    const id = await draft(tx, "Score FC", T0 - 15 * 60, { gf: 2, ga: 2 });
     const r = await importEa(tx, [eaMatch({ id: "s1", opp: "903", oppName: "Score FC", gf: 2, ga: 1, ts: T0 })]);
     assert.equal(r.items[0].previous_score, "2 x 2");
     const m = await one(tx, `select goals_for, goals_against, result from public.matches where id = $1`, [id]);
@@ -352,7 +367,7 @@ await test("typed score that differs from EA: EA wins and the old score is repor
 
 await test("draft with a different name: suggested, then merged; typo team becomes an alias", async () => {
   await as(MEMBER, async (tx) => {
-    const draftId = await draft(tx, "Bodao", T0 + 4 * 60, { notes: "pressão alta", tags: ["defense.high_press"] });
+    const draftId = await draft(tx, "Bodao", T0 - 14 * 60, { notes: "pressão alta", tags: ["defense.high_press"] });
     const r = await importEa(tx, [eaMatch({ id: "x1", opp: "904", oppName: "Bodao Esporte Clube", gf: 1, ga: 1, ts: T0 })]);
     assert.equal(r.imported, 1);
     assert.equal(r.items[0].suggest_merge.match_id, draftId);
@@ -412,7 +427,7 @@ await test("goal events: non-member cannot read or add", async () => {
 
 await test("merge moves goal events from the draft to the EA match", async () => {
   await as(MEMBER, async (tx) => {
-    const draftId = await draft(tx, "Merge Events FC", T0 + 3 * 60);
+    const draftId = await draft(tx, "Merge Events FC", T0 - 15 * 60);
     await tx.query(`insert into public.goal_events (match_id, kind, side, x, y, outcome) values ($1, 'shot', 'for', 0.2, 0.3, 'goal')`, [draftId]);
     const r = await importEa(tx, [eaMatch({ id: "g1", opp: "910", oppName: "Merge Events FC", gf: 1, ga: 0, ts: T0 })]);
     assert.equal(r.merged, 1); // same team: the draft itself receives EA data, events stay
