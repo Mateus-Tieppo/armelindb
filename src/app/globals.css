@@ -378,6 +378,21 @@ table.compact td {
   text-align: left;
 }
 
+.ea-sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ea-sides > .sunken-panel {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ea-sides td {
+  white-space: nowrap;
+}
+
 .match-notes {
   max-width: 420px;
   white-space: normal;

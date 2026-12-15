@@ -3,10 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Window } from "@/components/Window";
 import { LoadingWindow } from "@/components/LoadingWindow";
+import { MatchStats } from "@/components/EaStats";
 import { GoalHeatmaps, TeamSummary, type ScoutMatch } from "@/components/Scouting";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
-import { EA_MATCH_TYPE_LABELS } from "@/lib/ea";
+import { EA_MATCH_TYPE_LABELS, getEaClubId } from "@/lib/ea";
+import { demoEaMatch } from "@/lib/eaDemo";
+import { matchSides } from "@/lib/eaStats";
 import { formatDateTime, formatScore } from "@/lib/format";
 import { MatchForm, type MatchFormData } from "./MatchForm";
 import { GoalPlacement } from "./GoalPlacement";
@@ -21,7 +24,7 @@ type MatchRow = Omit<MatchFormData, "opponent" | "linkedToEa"> & {
   ea_match_id: string | null;
   ea_match_type: string | null;
   team_id: string;
-  teams: { name: string; notes: string } | null;
+  teams: { name: string; notes: string; ea_club_id: string | null } | null;
 };
 // Everything we knew about the opponent before this match.
 type History = { matches: ScoutMatch[]; events: GoalEvent[] };
@@ -42,7 +45,7 @@ async function MatchView({ params }: Pick<PageProps<"/partidas/[id]">, "params">
   const { id } = await params;
   const data = await loadMatch(id);
   if (!data) notFound();
-  const { match, teamNames, candidates, events, history, demo } = data;
+  const { match, teamNames, candidates, events, history, eaSides, demo } = data;
   const linked = match.ea_match_id != null;
   const teamName = match.teams?.name ?? "?";
 
@@ -68,6 +71,12 @@ async function MatchView({ params }: Pick<PageProps<"/partidas/[id]">, "params">
         <Window title={`Armelin ${formatScore(match.goals_for, match.goals_against)} ${teamName}`} status={status}>
           <MatchForm match={{ ...match, opponent: match.teams?.name ?? "", linkedToEa: linked }} teamNames={teamNames} />
         </Window>
+
+        {eaSides && (
+          <Window title="Estatísticas da partida (EA)" status={["Só jogadores humanos: bots não entram na conta"]}>
+            <MatchStats us={eaSides.us} them={eaSides.them} opponent={teamName} />
+          </Window>
+        )}
 
         <Window title="Chutes e pênaltis desta partida">
           <GoalPlacement matchId={match.id} initial={events} demo={demo} />
@@ -133,13 +142,15 @@ async function loadMatch(id: string) {
     .from("matches")
     .select(
       "id, team_id, status, started_at, played_at, goals_for, goals_against, penalties_for, penalties_against, " +
-        "gk_type, formation, tags, notes, worked, failed, ea_match_id, ea_match_type, teams(name, notes)",
+        "gk_type, formation, tags, notes, worked, failed, ea_match_id, ea_match_type, ea_data, teams(name, notes, ea_club_id)",
     )
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!match) return null;
-  const m = match as unknown as MatchRow;
+  // The raw EA match stays on the server: `match` is passed to client components.
+  const { ea_data: eaData, ...row } = match as unknown as MatchRow & { ea_data: unknown };
+  const m: MatchRow = row;
 
   const [teams, events, pastMatches, pastEvents] = await Promise.all([
     supabase.from("teams").select("name").order("name").limit(2000),
@@ -192,16 +203,19 @@ async function loadMatch(id: string) {
       matches: (pastMatches.data ?? []) as ScoutMatch[],
       events: (pastEvents.data ?? []) as unknown as GoalEvent[],
     },
+    eaSides: matchSides(eaData, getEaClubId(), m.teams?.ea_club_id ?? null),
     demo: false,
   };
 }
 
 // Dev-only sample so the form can be worked on without Supabase (see README, "Quick start").
+// /partidas/ea shows a match linked to EA; any other id shows a draft.
 function demoData(id: string) {
+  const linked = id === "ea";
   const match: MatchRow = {
     id,
     team_id: "demo",
-    status: "draft",
+    status: linked ? "complete" : "draft",
     started_at: "2026-12-10T22:00:00Z",
     played_at: "2026-12-10T22:00:00Z",
     goals_for: 1,
@@ -214,9 +228,9 @@ function demoData(id: string) {
     notes: "Exemplo (modo dev, sem Supabase).",
     worked: "Pressão no volante deles.",
     failed: "",
-    ea_match_id: null,
-    ea_match_type: null,
-    teams: { name: "Time Exemplo", notes: "Atacante 10 sempre corta pro meio. Goleiro sai mal nos cruzamentos." },
+    ea_match_id: linked ? "e1" : null,
+    ea_match_type: linked ? "1" : null,
+    teams: { name: "Time Exemplo", notes: "Atacante 10 sempre corta pro meio. Goleiro sai mal nos cruzamentos.", ea_club_id: "77" },
   };
   const ev = (i: string, kind: "shot" | "penalty", side: "for" | "against", x: number, y: number, outcome: GoalEvent["outcome"] = "goal", gk: [number, number] | null = null): GoalEvent => ({
     id: i, kind, side, x, y, outcome, gk_x: gk?.[0] ?? null, gk_y: gk?.[1] ?? null,
@@ -239,5 +253,5 @@ function demoData(id: string) {
       ev("h11", "penalty", "against", 0.9, 0.2, "goal", [0.15, 0.25]), ev("h12", "penalty", "against", 0.5, 1.2, "missed", [0.75, 0.3]),
     ],
   };
-  return { match, teamNames: ["Time Exemplo"], candidates: [] as EaCandidate[], events, history, demo: true };
+  return { match, teamNames: ["Time Exemplo"], candidates: [] as EaCandidate[], events, history, eaSides: linked ? matchSides(demoEaMatch(1, 0, true), "1", "77") : null, demo: true };
 }

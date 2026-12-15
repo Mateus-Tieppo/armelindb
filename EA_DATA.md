@@ -40,10 +40,23 @@ AI-controlled players are **not** listed, so the number of entries = how many hu
 | Defence | `tacklesmade`, `tackleattempts`, `redcards` |
 | Goalkeeper | `saves`, `goalsconceded`, `cleansheetsgk`, and save types: `reflexSaves`, `parrySaves`, `ballDiveSaves`, `punchSaves`, `crossSaves`, `goodDirectionSaves` |
 | Overall | `rating` (match rating), `mom` (man of the match), `secondsPlayed` |
-| Unclear / unused | `match_event_aggregate_0..3` (encoded `id:count` event lists, meaning unknown), `vproattr` (blank in practice), `SCORE`, `gameTime`, `realtimegame`, `realtimeidle`, `namespace`, `userResult`, `vprohackreason` |
+| Events | `match_event_aggregate_0..3`: `id:count` lists, decoded in `src/lib/eaEvents.ts` (see below) |
+| Unclear / unused | `vproattr` (blank in practice), `SCORE`, `gameTime`, `realtimegame`, `realtimeidle`, `namespace`, `userResult`, `vprohackreason` |
 
 ### Per club totals (`aggregate.<clubId>`)
 The sum of the player stats above.
+
+### How far the event counters can be trusted
+
+Checked on 2026-12-15 against our 10 latest league matches (133 player entries):
+
+- Shots on target split by inside/outside the box add up for every player.
+- Completed passes match EA's `passesmade` or differ by 1 to 3. One player who left early differed by more.
+- Lost tackles (event 1) don't add up to `tackleattempts`, so the pages don't use them.
+- **When a club quits, EA zeroes its players' totals and records 3 x 0, but keeps their events.** `src/lib/eaStats.ts`
+  reads those players from the events. Goals scored by AI players are still missing.
+
+The match page ("Estatísticas da partida") and the opponent page ("Como eles jogam") show these numbers.
 
 ## What it does NOT have
 

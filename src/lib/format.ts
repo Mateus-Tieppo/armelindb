@@ -16,3 +16,6 @@ export function formatScore(gf: number | null, ga: number | null) {
 }
 
 export const RESULT_LABEL: Record<string, string> = { W: "V", D: "E", L: "D" };
+
+// 4.25 -> "4,3"
+export const formatDecimal = (value: number) => value.toFixed(1).replace(".", ",");

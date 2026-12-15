@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Window } from "@/components/Window";
 import { LoadingWindow } from "@/components/LoadingWindow";
+import { PlayStyle } from "@/components/EaStats";
 import { GoalHeatmaps, Stat, TeamSummary } from "@/components/Scouting";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { EA_MATCH_TYPE_LABELS } from "@/lib/ea";
-import { opponentStats } from "@/lib/eaStats";
-import { formatDate, formatScore, RESULT_LABEL } from "@/lib/format";
+import { demoEaMatch } from "@/lib/eaDemo";
+import { opponentStats, playStyle } from "@/lib/eaStats";
+import { formatDate, formatDecimal, formatScore, RESULT_LABEL } from "@/lib/format";
 import type { GoalEvent } from "@/lib/goal";
 import { tagLabel } from "@/lib/tags";
 import { MergeTeamForm, RenameTeamForm, TeamNotesForm } from "./TeamForms";
@@ -58,9 +60,9 @@ async function TeamView({ params }: Pick<PageProps<"/times/[id]">, "params">) {
   if (!data) notFound();
   const { team, aliases, matches, events, others } = data;
 
-  const ea = team.ea_club_id
-    ? opponentStats(team.ea_club_id, matches.filter((m) => m.ea_data).map((m) => m.ea_data))
-    : null;
+  const eaMatches = matches.filter((m) => m.ea_data).map((m) => m.ea_data);
+  const ea = team.ea_club_id ? opponentStats(team.ea_club_id, eaMatches) : null;
+  const style = team.ea_club_id ? playStyle(team.ea_club_id, eaMatches) : null;
 
   return (
     <>
@@ -74,6 +76,12 @@ async function TeamView({ params }: Pick<PageProps<"/times/[id]">, "params">) {
         <TeamSummary matches={matches} showForm />
       </Window>
 
+      {style && (
+        <Window title="Como eles jogam" status={[`${style.games} partida(s) contra nós`, "Só jogadores humanos. Passe o mouse para ver as contas."]}>
+          <PlayStyle style={style} />
+        </Window>
+      )}
+
       <Window title="Onde a bola foi" status={["Visto de trás de quem chutou. Passe o mouse para ver os números."]}>
         <GoalHeatmaps events={events} />
       </Window>
@@ -82,10 +90,10 @@ async function TeamView({ params }: Pick<PageProps<"/times/[id]">, "params">) {
         <Window title="Estatísticas do EA" status={[`${ea.games} partida(s) importada(s)`, "Só jogadores humanos"]}>
           <div className="stack">
             <div className="record">
-              <Stat label="Humanos por jogo" value={ea.avgHumans.toFixed(1)} />
+              <Stat label="Humanos por jogo" value={formatDecimal(ea.avgHumans)} />
               <Stat label="Goleiro humano" value={`${ea.humanGkGames} de ${ea.games}`} />
-              <Stat label="Chutes por jogo" value={ea.shotsPerGame.toFixed(1)} />
-              <Stat label="Gols por jogo" value={ea.goalsPerGame.toFixed(1)} />
+              <Stat label="Chutes por jogo" value={formatDecimal(ea.shotsPerGame)} />
+              <Stat label="Gols por jogo" value={formatDecimal(ea.goalsPerGame)} />
               <Stat label="Passes certos" value={pct(ea.passAccuracy)} />
               <Stat label="Desarmes certos" value={pct(ea.tackleSuccess)} />
               <Stat label="Vermelhos" value={ea.redCards} />
@@ -103,6 +111,7 @@ async function TeamView({ params }: Pick<PageProps<"/times/[id]">, "params">) {
                       <th>Posição</th>
                       <th title="Jogos contra nós">J</th>
                       <th>Gols</th>
+                      <th>Chutes</th>
                       <th>Nota média</th>
                     </tr>
                   </thead>
@@ -113,7 +122,8 @@ async function TeamView({ params }: Pick<PageProps<"/times/[id]">, "params">) {
                         <td>{p.pos}</td>
                         <td>{p.games}</td>
                         <td>{p.goals}</td>
-                        <td>{p.rating == null ? "—" : p.rating.toFixed(1)}</td>
+                        <td>{p.shots}</td>
+                        <td>{p.rating == null ? "—" : formatDecimal(p.rating)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -271,20 +281,6 @@ function demoData(id: string): TeamData {
   const ev = (i: number, kind: "shot" | "penalty", side: "for" | "against", x: number, y: number, outcome: GoalEvent["outcome"] = "goal", gk: [number, number] | null = null): GoalEvent => ({
     id: `d${i}`, kind, side, x, y, outcome, gk_x: gk?.[0] ?? null, gk_y: gk?.[1] ?? null,
   });
-  const player = (name: string, pos: string, goals: number, rating: number) => ({
-    playername: name, pos, goals: String(goals), shots: "3", passesmade: "20", passattempts: "26",
-    tacklesmade: "3", tackleattempts: "7", redcards: "0", rating: String(rating), reflexSaves: pos === "goalkeeper" ? "2" : "0", parrySaves: pos === "goalkeeper" ? "1" : "0",
-  });
-  const eaData = (gf: number, ga: number, gk: boolean) => ({
-    clubs: { "1": { goals: String(gf), winnerByDnf: "0" }, "77": { goals: String(ga), winnerByDnf: "0" } },
-    players: {
-      "77": {
-        a: player("Zagueiro_Bravo", "defender", 0, 6.8),
-        b: player("CamisaDez", "forward", ga, 7.9),
-        ...(gk ? { c: player("Paredão", "goalkeeper", 0, 7.1) } : {}),
-      },
-    },
-  });
   const match = (i: number, date: string, gf: number, ga: number, extra: Partial<MatchRow> = {}): MatchRow => ({
     id: `m${i}`, played_at: date, status: "complete", goals_for: gf, goals_against: ga, penalties_for: null, penalties_against: null,
     result: gf > ga ? "W" : gf < ga ? "L" : "D", gk_type: null, formation: null, tags: [], notes: "", worked: "", failed: "", ea_match_id: null, ea_match_type: null, ea_data: null, ...extra,
@@ -293,8 +289,8 @@ function demoData(id: string): TeamData {
     team: { id, name: "Time Exemplo", ea_club_id: "77", notes: "Exemplo (modo dev, sem Supabase). Atacante 10 sempre corta pro meio." },
     aliases: ["Time Exempo"],
     matches: [
-      match(1, "2026-12-09T23:10:00Z", 3, 1, { ea_match_id: "e1", ea_match_type: "1", ea_data: eaData(3, 1, true), gk_type: "human", formation: "4-3-3", tags: ["attack.lobbed_through_ball", "gk_weak.chip"], notes: "Goleiro sai mal nos cruzamentos.", worked: "Cavadinha no goleiro deles.", failed: "Bola longa: a zaga deles é alta." }),
-      match(2, "2026-12-02T22:40:00Z", 1, 1, { ea_match_id: "e2", ea_match_type: "3", ea_data: eaData(1, 1, false), gk_type: "ai", formation: "4-3-3", penalties_for: 4, penalties_against: 3, tags: ["attack.aerial"] }),
+      match(1, "2026-12-09T23:10:00Z", 3, 1, { ea_match_id: "e1", ea_match_type: "1", ea_data: demoEaMatch(3, 1, true), gk_type: "human", formation: "4-3-3", tags: ["attack.lobbed_through_ball", "gk_weak.chip"], notes: "Goleiro sai mal nos cruzamentos.", worked: "Cavadinha no goleiro deles.", failed: "Bola longa: a zaga deles é alta." }),
+      match(2, "2026-12-02T22:40:00Z", 1, 1, { ea_match_id: "e2", ea_match_type: "3", ea_data: demoEaMatch(1, 1, false), gk_type: "ai", formation: "4-3-3", penalties_for: 4, penalties_against: 3, tags: ["attack.aerial"] }),
       match(3, "2026-11-25T23:00:00Z", 0, 2, { gk_type: "human", formation: "4-2-3-1", notes: "Jogaram com 11 humanos." }),
     ],
     events: [

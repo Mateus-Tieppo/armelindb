@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EA_MATCH_TYPES, EA_REQUEST_HEADERS } from "../src/lib/ea.ts";
 import { decodeEvents, parseEventAggregates } from "../src/lib/eaEvents.ts";
+import { matchSides, opponentStats, playStyle } from "../src/lib/eaStats.ts";
 import { fetchEaMatchDatasets } from "../src/lib/eaMatchDatasets.ts";
 import {
   parseClubInfo, parseClubMatches, parseClubSearch, parseClubStats, parseMemberCareer, parseMemberStats,
@@ -151,4 +152,46 @@ test("playoff achievements: preserve the undocumented response shape", () => {
   assert.deepEqual(parsePlayoffAchievements(response), { kind: "ok", data: response });
   assert.deepEqual(parsePlayoffAchievements([]), { kind: "ok", data: [] });
   assert.equal(parsePlayoffAchievements({ achievements: [] }).kind, "invalid");
+});
+
+test("play style: sums every human's events and keeps thirds apart", () => {
+  const withEvents = (aggregate) => ({ ...player, match_event_aggregate_0: aggregate, match_event_aggregate_1: "" });
+  const game = match({}, {});
+  game.players[2001] = {
+    601: withEvents("215:10,24:7,28:3,217:2,218:1,13:2,19:1,37:2,36:1,107:4,108:1"),
+    602: withEvents("215:5,24:5,217:1,18:1,107:2,106:1"),
+    603: withEvents(""), // never on the pitch
+  };
+  const style = playStyle("2001", [game, { clubs: {}, players: {} }, null]);
+  assert.equal(style.games, 1);
+  assert.deepEqual([style.shots, style.shotsOnTarget, style.shotsInsideBox, style.shotsOutsideBox], [4, 3, 2, 2]);
+  assert.deepEqual([style.passesShort, style.passesLong, style.crosses, style.crossTries], [12, 3, 1, 3]);
+  assert.deepEqual(style.lost, { defensive: 0, middle: 1, attacking: 6 });
+  assert.deepEqual(style.won, { defensive: 1, middle: 0, attacking: 0 });
+  assert.equal(playStyle("3001", [game]), null);
+});
+
+test("a club that quit has its zeroed totals recovered from the events", () => {
+  const game = match({ goals: "3", goalsAgainst: "0", winnerByDnf: "1" }, { goals: "0", goalsAgainst: "3" });
+  game.players[2001][601] = {
+    ...player, goals: "0", shots: "0", passesmade: "0", passattempts: "0",
+    match_event_aggregate_0: "215:13,216:2,217:3,218:1,214:1", match_event_aggregate_1: "",
+  };
+  const { us, them } = matchSides(game, "1001", null);
+  assert.equal(us.quit, false);
+  assert.equal(them.quit, true);
+  assert.equal(them.humanGoals, 1);
+  assert.deepEqual([them.players[0].shots, them.players[0].passes, them.players[0].passTries], [4, 13, 15]);
+  // EA's own totals win whenever they are there.
+  assert.deepEqual([us.players[0].passes, us.players[0].passTries], [20, 25]);
+  assert.equal(opponentStats("2001", [game]).shotsPerGame, 4);
+  assert.equal(opponentStats("2001", [game]).quitGames, 1);
+});
+
+test("match sides: found from either club id, null when neither is known", () => {
+  const game = match({}, {});
+  assert.equal(matchSides(game, null, "2001").us.clubId, "1001");
+  assert.equal(matchSides(game, "1001", null).them.clubId, "2001");
+  assert.equal(matchSides(game, null, null), null);
+  assert.equal(matchSides(null, "1001", "2001"), null);
 });
