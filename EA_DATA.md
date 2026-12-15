@@ -132,8 +132,9 @@ is returned with `stale: true` instead.
 - Validation and normalization: `src/lib/eaParse.ts`, tested by `npm run test:ea`. A wrong overall shape is
   rejected (EA probably changed the endpoint); a bad single field becomes `null`.
 
-The on-demand GitHub Actions importer (`scripts/import-ea.mjs`) uses the same approved headers and shared quota
-RPCs, so both live route requests and manual match refreshes count against the same application allowance.
+The **Atualizar partidas do EA** button uses the authenticated Next.js backend and the same shared quota/cache
+as live route requests. The operator-triggered GitHub Actions importer (`scripts/import-ea.mjs`) also uses the
+approved headers and shared quota RPCs; it remains manual-only and is not required by the website button.
 
 ### Adding a statistic
 

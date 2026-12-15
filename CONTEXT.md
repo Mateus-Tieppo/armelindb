@@ -167,7 +167,7 @@ Optional image attachment of the post-match stats screen; later, AI could read t
 
 ## EA match import (built, 2026-12-10)
 
-The GitHub Actions workflow fetches recent matches from EA only when a member starts it with **Atualizar partidas do EA** in the match-linking window. There is no scheduled EA polling. The database function `import_ea_matches()` then:
+The authenticated Next.js backend fetches recent matches from EA only when a member clicks **Atualizar partidas do EA** in the match-linking window. There is no scheduled EA polling or GitHub token dependency in this button flow. The database function `import_ea_matches()` then:
 
 - skips matches already imported (by EA `matchId`) and matches that don't involve our club;
 - finds the opponent by **EA club ID** first (follows in-game renames, and the old name becomes an alias), then by

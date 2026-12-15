@@ -3,12 +3,25 @@
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { deleteMatch, mergeMatches, type FormState } from "../actions";
-import { checkEaRefresh, startEaRefresh } from "../refreshEa";
+import type { EaRefreshFailure, EaRefreshResponse, EaRefreshSummary } from "@/lib/eaRefreshTypes";
 
 export type EaCandidate = { id: string; label: string };
 
-const POLL_INTERVAL_MS = 4_000;
-const POLL_TIMEOUT_MS = 100_000;
+const matchTypeLabels: Record<string, string> = {
+  leagueMatch: "Liga",
+  playoffMatch: "Playoffs",
+  friendlyMatch: "Amistosos",
+};
+
+const failureMessages: Record<string, string> = {
+  ea_refused: "EA recusou temporariamente",
+  ea_busy: "limite de solicitações atingido",
+  ea_quota_unavailable: "controle de limite indisponível",
+  ea_timeout: "tempo limite do EA",
+  ea_not_found: "clube não encontrado no EA",
+  ea_unreachable: "EA indisponível",
+  ea_bad_response: "resposta inesperada do EA",
+};
 
 export function RefreshEaButton() {
   const router = useRouter();
@@ -19,38 +32,56 @@ export function RefreshEaButton() {
     startTransition(async () => {
       setMessage("Consultando as partidas recentes do EA…");
       try {
-        const result = await startEaRefresh();
-        if (result.status === "unavailable") {
-          setMessage("A importação imediata ainda não foi configurada. A lista mostra o que já foi importado.");
+        const response = await fetch("/api/pro-clubs/matches/import", {
+          method: "POST",
+          headers: { Accept: "application/json" },
+        });
+        const body: unknown = await response.json().catch(() => null);
+        if (!isEaRefreshResponse(body)) {
+          setMessage("Não foi possível concluir a consulta. Tente novamente em instantes.");
           return;
         }
-        if (result.status === "forbidden") {
+        const result = body;
+        if ("status" in result) {
+          const { imported, duplicate } = result.summary;
+          const details = [
+            `Consulta concluída: ${imported} nova(s), ${duplicate} já importada(s).`,
+            result.failures.length
+              ? `Falhas em: ${formatFailures(result.failures)}.`
+              : "",
+            result.staleTypes.length
+              ? `Dados temporários em cache: ${result.staleTypes.map((type) => matchTypeLabels[type] ?? type).join(", ")}.`
+              : "",
+          ].filter(Boolean);
+          setMessage(details.join(" "));
+          return;
+        }
+        if (result.error === "integration_unavailable") {
+          setMessage("A integração com o EA ainda não está configurada.");
+          return;
+        }
+        if (result.error === "authentication_required" || result.error === "membership_required" || result.error === "forbidden") {
           setMessage("Não foi possível iniciar a importação do EA.");
           return;
         }
-        if (result.status === "failed") {
-          setMessage(`Falha ao iniciar a importação: ${result.reason}`);
+        if (result.error === "rate_limited") {
+          setMessage(`Aguarde ${response.headers.get("Retry-After") ?? "um pouco"}s antes de tentar novamente.`);
           return;
         }
-
-        const deadline = Date.now() + POLL_TIMEOUT_MS;
-        while (Date.now() < deadline) {
-          await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-          const status = await checkEaRefresh(result.runId);
-          if (status === "success" || status === "failed") {
-            setMessage(status === "success"
-              ? "Consulta concluída. Se a partida já estiver disponível no EA, confira a lista abaixo."
-              : "A importação encontrou um erro. A lista inclui as partidas que já chegaram.");
-            return;
-          }
-          if (status === "unavailable") {
-            setMessage("Não foi possível consultar o status da importação. Atualize a página em instantes.");
-            return;
-          }
+        if (result.error === "refresh_failed") {
+          setMessage("Não foi possível concluir a consulta. Tente novamente em instantes.");
+          return;
         }
-        setMessage("A importação ainda não foi confirmada. Atualize novamente em instantes.");
+        if (result.error === "ea_unavailable") {
+          setMessage(`Não foi possível consultar o EA: ${formatFailures(result.failures)}`);
+          return;
+        }
+        if (result.error === "import_failed") {
+          setMessage("As partidas foram consultadas, mas não puderam ser salvas.");
+          return;
+        }
       } catch {
-        setMessage("Não foi possível confirmar a importação. Tente novamente em instantes.");
+        setMessage("Não foi possível concluir a consulta. Tente novamente em instantes.");
       } finally {
         router.refresh();
       }
@@ -65,6 +96,50 @@ export function RefreshEaButton() {
       <span className="muted" role="status">{message}</span>
     </div>
   );
+}
+
+function formatFailures(failures: EaRefreshFailure[]) {
+  return failures.map((failure) => {
+    const label = matchTypeLabels[failure.type] ?? failure.type;
+    const reason = failureMessages[failure.error] ?? failure.error;
+    return `${label}: ${reason}${failure.retryAfterSeconds ? ` (${failure.retryAfterSeconds}s)` : ""}`;
+  }).join("; ");
+}
+
+function isEaRefreshResponse(value: unknown): value is EaRefreshResponse {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const response = value as Record<string, unknown>;
+  if (response.status === "completed") {
+    return isEaRefreshSummary(response.summary) && isEaRefreshFailures(response.failures) &&
+      isStringArray(response.staleTypes);
+  }
+  if (response.error === "ea_unavailable" || response.error === "import_failed") {
+    return isEaRefreshFailures(response.failures) && isStringArray(response.staleTypes);
+  }
+  return ["integration_unavailable", "authentication_required", "membership_required",
+    "forbidden", "rate_limited", "refresh_failed"].includes(String(response.error));
+}
+
+function isEaRefreshSummary(value: unknown): value is EaRefreshSummary {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  return ["imported", "duplicate", "not_ours", "invalid", "teams_created"]
+    .every((key) => typeof (value as Record<string, unknown>)[key] === "number");
+}
+
+function isEaRefreshFailures(value: unknown): value is EaRefreshFailure[] {
+  const errors = ["ea_refused", "ea_busy", "ea_quota_unavailable", "ea_timeout", "ea_not_found",
+    "ea_unreachable", "ea_bad_response"];
+  return Array.isArray(value) && value.every((item: unknown) => {
+    if (item === null || typeof item !== "object" || Array.isArray(item)) return false;
+    const failure = item as Record<string, unknown>;
+    return typeof failure.type === "string" && typeof failure.error === "string" &&
+      errors.includes(failure.error) && typeof failure.retryAfterSeconds === "number" &&
+      Number.isInteger(failure.retryAfterSeconds);
+  });
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
 // "Vincular à partida do EA": merge this manual record into an already imported EA match.
