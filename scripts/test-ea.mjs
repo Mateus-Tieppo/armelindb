@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { EA_REQUEST_HEADERS } from "../src/lib/ea.ts";
 import { decodeEvents, parseEventAggregates } from "../src/lib/eaEvents.ts";
 import {
   parseClubInfo, parseClubMatches, parseClubSearch, parseClubStats, parseMemberCareer, parseMemberStats,
@@ -11,6 +12,12 @@ import {
 
 const kit = { stadName: "Example Stadium", selectedKitType: "1", crestAssetId: "555", kitColor1: "16777215", kitColor2: "0", kitColor3: "x" };
 const info = { name: "Example FC", clubId: 1001, regionId: 1000000, teamId: 100, customKit: kit };
+
+test("EA request headers match the approved compatibility set", () => {
+  assert.equal(EA_REQUEST_HEADERS.Accept, "application/json");
+  assert.equal(EA_REQUEST_HEADERS["Sec-Fetch-Site"], "same-origin");
+  assert.match(EA_REQUEST_HEADERS["User-Agent"], /^Mozilla\/5\.0/);
+});
 
 test("club search: coerces numbers, keeps crest ids, drops broken rows", () => {
   const parsed = parseClubSearch([
