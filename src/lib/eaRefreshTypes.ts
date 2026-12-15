@@ -3,6 +3,7 @@ export type EaRefreshFailure = {
   error: "ea_refused" | "ea_busy" | "ea_quota_unavailable" | "ea_timeout" |
     "ea_not_found" | "ea_unreachable" | "ea_bad_response";
   retryAfterSeconds: number;
+  status?: 403 | 429;
 };
 
 export type EaRefreshSummary = {
