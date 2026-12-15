@@ -81,7 +81,6 @@ Cost: about 1 Actions minute a day. Until the secrets exist, the daily run fails
 
 ### On-demand EA import
 
-Set the server-only `EA_IMPORT_GITHUB_TOKEN` environment variable in Vercel and redeploy. Use a fine-grained token
-for `Mateus-Tieppo/armelindb` with **Actions: Read and write**. The site starts and checks `.github/workflows/ea-import.yml`
-on `main`; the existing workflow secrets continue to authenticate imports to Supabase. The regular schedule can
-keep running independently of this token.
+The **Atualizar partidas do EA** button calls the authenticated Next.js backend directly. No GitHub token is
+required in Vercel. The request is manual-only, uses the shared EA quota/cache, and saves through the signed-in
+member's Supabase session. The GitHub Actions importer remains available for manual operator runs; it has no schedule.

@@ -1,4 +1,4 @@
-// EA endpoint configuration for the GitHub Actions importer.
+// EA endpoint configuration for the Next.js backend and GitHub Actions importer.
 
 // Crossplay pool (PS5 / Xbox Series / PC) in FC 27.
 export const EA_PLATFORM = "common-gen5";
