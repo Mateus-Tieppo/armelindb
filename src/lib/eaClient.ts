@@ -1,5 +1,5 @@
 import "server-only";
-import { EA_PLATFORM } from "@/lib/ea";
+import { EA_PLATFORM, EA_REQUEST_HEADERS } from "@/lib/ea";
 import { createClient } from "@/lib/supabase/server";
 
 // The only module that talks to EA's Pro Clubs API. Read-only GETs to the public endpoints EA's own
@@ -19,13 +19,6 @@ const ERROR_COOLDOWN_MS = 30_000; // after a timeout or a 5xx, for that same req
 const NOT_FOUND_COOLDOWN_MS = 10 * 60_000; // EA said the club ID doesn't exist
 const STALE_FOR_MS = 6 * 60 * 60_000; // how long a past success can stand in when EA fails
 const MAX_ENTRIES = 200;
-const EA_HEADERS = {
-  Accept: "application/json",
-  "Accept-Language": "en-US,en;q=0.9",
-  "Sec-CH-UA": '"Google Chrome";v="141", "Not?A_Brand";v="8", "Chromium";v="141"',
-  "Sec-Fetch-Site": "same-origin",
-  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
-};
 
 export type EaFailure =
   | "ea_refused" // EA answered 403/429: back off
@@ -176,7 +169,7 @@ async function request(url: string, client: SupabaseClient): Promise<unknown> {
   let response: Response;
   try {
     response = await fetch(url, {
-      headers: EA_HEADERS,
+      headers: EA_REQUEST_HEADERS,
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),

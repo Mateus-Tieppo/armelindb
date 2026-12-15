@@ -3,6 +3,15 @@
 // Crossplay pool (PS5 / Xbox Series / PC) in FC 27.
 export const EA_PLATFORM = "common-gen5";
 
+// EA approved these browser-compatible headers for this integration.
+export const EA_REQUEST_HEADERS = {
+  Accept: "application/json",
+  "Accept-Language": "en-US,en;q=0.9",
+  "Sec-CH-UA": '"Google Chrome";v="141", "Not?A_Brand";v="8", "Chromium";v="141"',
+  "Sec-Fetch-Site": "same-origin",
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+};
+
 export const EA_MATCH_TYPES = [
   { type: "leagueMatch", label: "Liga" },
   { type: "playoffMatch", label: "Playoffs" },

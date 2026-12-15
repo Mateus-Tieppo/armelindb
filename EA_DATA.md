@@ -12,6 +12,7 @@ Checked on 2026-12-10 against live FC 27 data.
 - It's unofficial and undocumented, so EA can change or remove it at any time. Manual entry stays available.
 - The workflow requests the default window (five matches per type). The community client documents up to ten with `maxResultCount`, with no pagination.
 - EA match imports run only when a member presses **Atualizar partidas do EA**; the workflow has no schedule and reports failures. `/api/pro-clubs/matches` reads previously imported rows; the live routes under `/api/pro-clubs/clubs` read EA directly (below).
+- The manual importer uses the EA-approved browser-compatible request headers and acquires the same shared Supabase quota slot as live stats requests. EA 403/429 responses are recorded into shared exponential backoff; the importer stops rather than retrying.
 
 ## What one match contains
 
@@ -130,6 +131,9 @@ is returned with `stale: true` instead.
   If the shared quota service is unavailable, the client fails closed without contacting EA.
 - Validation and normalization: `src/lib/eaParse.ts`, tested by `npm run test:ea`. A wrong overall shape is
   rejected (EA probably changed the endpoint); a bad single field becomes `null`.
+
+The on-demand GitHub Actions importer (`scripts/import-ea.mjs`) uses the same approved headers and shared quota
+RPCs, so both live route requests and manual match refreshes count against the same application allowance.
 
 ### Adding a statistic
 
